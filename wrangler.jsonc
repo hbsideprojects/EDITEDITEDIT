@@ -1,0 +1,12 @@
+// Cloudflare settings for the EDIT EDIT EDIT website.
+// This is a "static assets" Worker: Cloudflare serves the files in /public as the website.
+// Later (Phase 2) a small script will be added here to handle the order form.
+{
+  "name": "edit",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}
