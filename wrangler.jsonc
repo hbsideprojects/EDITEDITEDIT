@@ -4,6 +4,9 @@
 {
   "name": "edit",
   "compatibility_date": "2026-12-01",
+  // Keep the free test address (edit.old-feather-bc39.workers.dev) switched on
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./public",
     "not_found_handling": "404-page",
