@@ -4,7 +4,7 @@
    ========================================================= */
 
 /* "Computer Says No" by Christian Munk (CC BY-SA 3.0, see /fonts/computer-says-no-license.txt).
-   Credited in the footer, as the licence requires. */
+   Credited on /terms (Credits section), as the licence requires. */
 @font-face {
   font-family: "Computer Says No";
   src: url("/fonts/computer-says-no.woff2") format("woff2"),
@@ -174,7 +174,6 @@ img { background: #dcdcdc; color: transparent; }
 .wordmark-small { font-size: clamp(3rem, 8vw, 6.5rem); margin: 0; line-height: 1; }
 .footer-line { font-size: clamp(1.2rem, 2.2vw, 2rem); margin: .4rem 0 1.6rem; }
 .footer .contact { margin-top: 12rem; font-size: .9rem; }
-.footer .credit { font-size: .7rem; opacity: .7; margin: .4rem 0 0; }
 
 /* ---------- Tablets ---------- */
 @media (max-width: 1100px) {
@@ -221,3 +220,10 @@ img { background: #dcdcdc; color: transparent; }
   .footer { padding-top: 8rem; }
   .footer .contact { margin-top: 6rem; }
 }
+
+/* ---------- Text pages (terms) ---------- */
+.page { max-width: 760px; margin: 0 auto; padding: 3rem 1.5rem 6rem; font-size: 1.1rem; }
+.page .nav { justify-content: flex-start; margin-bottom: 3rem; }
+.page h1 { font-family: var(--mono); font-size: clamp(2.4rem, 6vw, 4rem); margin-bottom: 2rem; }
+.page h2 { font-family: var(--mono); font-size: 1.8rem; margin: 3rem 0 1rem; }
+.page .todo { background: var(--note); border-left: 4px solid var(--note-gold); padding: 1rem 1.2rem; font-style: italic; }
