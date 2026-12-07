@@ -89,8 +89,7 @@ img { background: #dcdcdc; color: transparent; }
 .t-stairs  { right: 2%;  top: 8rem;  width: 22%; aspect-ratio: 270 / 320; }
 .t-pigment { right: -6%; top: 26rem; width: 28%; aspect-ratio: 340 / 410; }
 .t-studio  { left: 10%;  top: 23rem; width: 12%; aspect-ratio: 1; }
-.t-pov     { left: 3%;   top: 33rem; width: 12%; aspect-ratio: 150 / 185; }
-.t-v4      { left: 12%;  top: 37rem; width: 12%; aspect-ratio: 150 / 185; }
+.t-pov     { left: 5%;   top: 37rem; width: 12%; aspect-ratio: 150 / 185; }
 
 /* ---------- Notes window (used in several sections) ---------- */
 .note { background: var(--note); border-radius: 14px; padding: 1.1rem 1.6rem 1.8rem; }
@@ -113,7 +112,7 @@ img { background: #dcdcdc; color: transparent; }
 /* ---------- Problem ---------- */
 .problem { max-width: var(--max); margin: 0 auto; padding: 6rem 0 0; }
 .problem > h2 { font-size: clamp(2.2rem, 4.5vw, 3.8rem); text-align: right; padding: 0 1.5rem; }
-.problem > h2 .serif { font-size: 1.12em; }
+.problem > h2 .serif, .pricing > h2 .serif { font-size: 1.7em; line-height: .8; }
 .problem-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: start; margin-top: 2.5rem; }
 .problem .photo { width: 100%; aspect-ratio: 900 / 595; object-fit: cover; margin-top: 2.5rem; }
 .problem-text { padding-right: 1.5rem; }
@@ -152,8 +151,8 @@ img { background: #dcdcdc; color: transparent; }
 
 /* ---------- Pricing ---------- */
 .pricing { padding: 3rem 1.5rem 7rem; background: linear-gradient(#fff 45%, #a9c4ea); }
-.pricing > h2 { max-width: var(--max); margin: 0 auto 6rem; font-size: clamp(3rem, 5vw, 5rem); }
-.pricing > h2 mark { font-size: 1.15em; padding-right: .3em; }
+.pricing > h2 { max-width: var(--max); margin: 0 auto 6rem; font-size: clamp(2.2rem, 4.5vw, 3.8rem); }
+.pricing > h2 mark { padding-right: .3em; }
 .cards { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; align-items: start; }
 .plan { text-align: center; }
 .plan .note { text-align: left; margin-bottom: 1.2rem; min-height: 440px; }
