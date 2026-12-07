@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order · EDIT EDIT EDIT</title>
+  <meta name="description" content="Order the Edit, the Audit or the Double from EDIT EDIT EDIT.">
+  <!-- TEST VERSION: remove this line when the site goes live on editeditedit.com -->
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@1,400;1,700&family=Work+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/computer-says-no.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/form.css">
+</head>
+<body class="form-page">
+  <main class="form-wrap">
+    <a class="form-home mono" href="/">EDIT_EDIT_EDIT</a>
+    <h1 class="mono">Order</h1>
+
+    <ol class="progress" aria-label="Steps">
+      <li data-step="1" class="is-current">You</li>
+      <li data-step="2">Your work</li>
+      <li data-step="3">Final details</li>
+      <li data-step="4">Payment</li>
+      <li data-step="5">Book your call</li>
+    </ol>
+
+    <form id="order" novalidate>
+
+      <!-- ===== STEP 1: you + package ===== -->
+      <section class="step" data-step="1">
+        <label class="q">Email address <b>*</b>
+          <input type="email" name="email" required autocomplete="email">
+        </label>
+        <label class="q">Full name <b>*</b>
+          <input type="text" name="name" required autocomplete="name">
+        </label>
+
+        <fieldset class="q">
+          <legend>Which package would you like? <b>*</b></legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="plan" value="edit" required>
+              <span><strong>the edit</strong> · £200<small>Your statement, rewritten by a working art writer</small></span></label>
+            <label class="choice"><input type="radio" name="plan" value="audit">
+              <span><strong>the audit</strong> · £200<small>A review of your website and online presence</small></span></label>
+            <label class="choice"><input type="radio" name="plan" value="double">
+              <span><strong>the double</strong> · £350<small>Both together, one call</small></span></label>
+          </div>
+          <p class="paused-note" hidden></p>
+        </fieldset>
+
+        <div class="nav-row"><button type="button" class="pill next">Next</button></div>
+      </section>
+
+      <!-- ===== STEP 2: about the artist ===== -->
+      <section class="step" data-step="2" hidden>
+        <h2 class="mono">About the artist</h2>
+
+        <label class="q">In one line, what do you make? (medium, subject) <b>*</b>
+          <input type="text" name="what_you_make" required>
+        </label>
+
+        <!-- Edit + Double -->
+        <div data-for="edit double">
+          <label class="q">Upload your CV (and any exhibition texts) <b>*</b>
+            <input type="file" name="cv" accept=".pdf,.doc,.docx,.txt,.pages" required data-max-mb="10">
+            <small>PDF, Word or text. Up to 10 MB.</small>
+          </label>
+          <label class="q">Upload any descriptions of your artworks or bodies of work
+            <input type="file" name="descriptions" accept=".pdf,.doc,.docx,.txt" multiple data-max-mb="10">
+            <small>PDF, Word or text. Up to 10 MB each.</small>
+          </label>
+          <label class="q">Upload 3–5 images that best represent your practice <b>*</b>
+            <input type="file" name="images" accept="image/*" multiple required data-min-files="3" data-max-files="5" data-max-mb="10">
+            <small>JPG or PNG. Up to 10 MB each.</small>
+          </label>
+          <label class="q">Paste your current artist statement. Don't have one? Tell us in a few lines what you make and why. <b>*</b>
+            <textarea name="statement" rows="6" required></textarea>
+          </label>
+          <fieldset class="q">
+            <legend>Where have you exhibited? (galleries, fairs, platforms)</legend>
+            <input type="text" name="exhibited_1"><input type="text" name="exhibited_2"><input type="text" name="exhibited_3"><input type="text" name="exhibited_4"><input type="text" name="exhibited_5">
+          </fieldset>
+          <label class="q">What's the statement for? (open call, website, gallery, funding) Any word limit or deadline?
+            <textarea name="statement_purpose" rows="3"></textarea>
+          </label>
+        </div>
+
+        <!-- Audit + Double -->
+        <div data-for="audit double">
+          <label class="q">Your website <b>*</b>
+            <input type="url" name="website" placeholder="https://" required>
+          </label>
+          <label class="q">Your social links (Instagram and any others) <b>*</b>
+            <textarea name="social_links" rows="3" placeholder="instagram.com/yourname" required></textarea>
+          </label>
+          <fieldset class="q" data-min-checked="1">
+            <legend>Who should your website reach? <b>*</b></legend>
+            <label class="tick"><input type="checkbox" name="audience" value="Collectors"> Collectors</label>
+            <label class="tick"><input type="checkbox" name="audience" value="Galleries and curators"> Galleries and curators</label>
+            <label class="tick"><input type="checkbox" name="audience" value="Commissions"> Commissions</label>
+            <label class="tick"><input type="checkbox" name="audience" value="Teaching and workshops"> Teaching and workshops</label>
+            <label class="tick"><input type="checkbox" name="audience" value="Open calls and residencies"> Open calls and residencies</label>
+            <label class="tick"><input type="checkbox" name="audience" value="Other"> Other</label>
+          </fieldset>
+        </div>
+
+        <!-- Edit only: Instagram (Audit/Double already give social links) -->
+        <div data-for="edit">
+          <label class="q">Instagram handle
+            <input type="text" name="instagram" placeholder="@yourname">
+          </label>
+          <label class="q">Website
+            <input type="url" name="website_optional" placeholder="https://">
+          </label>
+        </div>
+
+        <label class="q">Anything else you think we should know?
+          <textarea name="anything_else" rows="3"></textarea>
+        </label>
+
+        <div class="nav-row"><button type="button" class="pill prev">Back</button><button type="button" class="pill next">Next</button></div>
+      </section>
+
+      <!-- ===== STEP 3: final details ===== -->
+      <section class="step" data-step="3" hidden>
+        <h2 class="mono">Final details</h2>
+
+        <fieldset class="q" data-min-checked="1">
+          <legend>How did you hear about us? <b>*</b></legend>
+          <label class="tick"><input type="checkbox" name="heard" value="Word of mouth"> Word of mouth</label>
+          <label class="tick"><input type="checkbox" name="heard" value="Instagram"> Instagram</label>
+          <label class="tick"><input type="checkbox" name="heard" value="TikTok"> TikTok</label>
+          <label class="tick"><input type="checkbox" name="heard" value="Google / Bing"> Google / Bing</label>
+          <label class="tick"><input type="checkbox" name="heard" value="AI tool"> Claude, ChatGPT or another AI tool</label>
+          <label class="tick"><input type="checkbox" name="heard" value="Art fair or event"> Art fair or event</label>
+          <label class="tick"><input type="checkbox" name="heard" value="Other"> Other</label>
+        </fieldset>
+
+        <fieldset class="q">
+          <legend>Terms and consent <b>*</b></legend>
+          <!-- Keep these in step with the T&Cs draft -->
+          <label class="tick"><input type="checkbox" name="consent_terms" required> I agree to the <a href="/terms" target="_blank">terms and conditions</a>, and that the EDIT_EDIT_EDIT team can view my CV and materials to complete this work.</label>
+          <label class="tick"><input type="checkbox" name="consent_start_now" required> I want work to start straight away, within my 14-day cancellation period. If I cancel during that time, I'll pay for the work already done.</label>
+          <label class="tick"><input type="checkbox" name="consent_lose_right" required> I understand I lose my right to cancel once the work has been fully delivered.</label>
+        </fieldset>
+
+        <div class="nav-row"><button type="button" class="pill prev">Back</button><button type="submit" class="pill next">Continue to payment</button></div>
+      </section>
+
+      <!-- ===== STEP 4: payment (Stripe embedded checkout goes here) ===== -->
+      <section class="step" data-step="4" hidden>
+        <h2 class="mono">Payment</h2>
+        <div id="checkout"></div>
+        <p class="form-status" role="status"></p>
+        <div class="nav-row"><button type="button" class="pill prev">Back</button></div>
+      </section>
+
+    </form>
+
+    <p class="form-help">Questions? <a href="mailto:words@editeditedit.com">words@editeditedit.com</a></p>
+  </main>
+
+  <script src="/order.js" defer></script>
+</body>
+</html>

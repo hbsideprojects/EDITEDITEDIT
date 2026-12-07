@@ -1,0 +1,66 @@
+/* =========================================================
+   Order and booking form. Uses the colours and fonts from styles.css
+   ========================================================= */
+body.form-page { background: var(--paper); }
+.form-wrap { max-width: 760px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+.form-home { display: inline-block; font-size: 1.4rem; text-decoration: none; margin-bottom: 2rem; }
+.form-wrap h1 { font-size: clamp(2.6rem, 7vw, 4rem); margin-bottom: 1.5rem; }
+.form-wrap h2 { font-size: 2rem; margin: 0 0 1.5rem; }
+
+/* Step indicator */
+.progress { list-style: none; padding: 0; margin: 0 0 2.5rem; display: flex; flex-wrap: wrap; gap: .5rem; counter-reset: s; }
+.progress li { font-size: .85rem; padding: .25em .9em; border: 1px solid #c9c4b8; border-radius: 999px; color: #8a857a; }
+.progress li::before { counter-increment: s; content: counter(s) ". "; }
+.progress li.is-current { border-color: var(--ink); color: var(--ink); background: var(--yellow); }
+.progress li.is-done { color: var(--ink); border-color: var(--ink); }
+
+/* Questions */
+.q { display: block; border: 0; padding: 0; margin: 0 0 1.8rem; font-weight: 600; font-size: 1.05rem; }
+.q legend { font-weight: 600; padding: 0; margin-bottom: .6rem; }
+.q b { color: var(--note-gold); }
+.q small { display: block; font-weight: 400; font-size: .8rem; color: #6d685e; margin-top: .3rem; }
+.q input[type=text], .q input[type=email], .q input[type=url], .q textarea, .q input[type=file] {
+  display: block; width: 100%; margin-top: .5rem; padding: .7rem .9rem;
+  font: 400 1rem var(--sans); color: var(--ink);
+  background: #fff; border: 1.5px solid #d8d3c7; border-radius: 10px;
+}
+.q input[type=file] { border-style: dashed; padding: 1.2rem .9rem; cursor: pointer; }
+.q fieldset input[type=text], fieldset.q input[type=text] { margin-top: .4rem; }
+.q input:focus, .q textarea:focus { outline: none; border-color: var(--note-gold); box-shadow: 0 0 0 3px rgba(217,166,60,.2); }
+.q.has-error input, .q.has-error textarea, .q.has-error .choice span { border-color: #d24b4b; }
+.error-msg { color: #b33a3a; font-size: .85rem; font-weight: 500; margin-top: .4rem; }
+
+/* Package choice */
+.choices { display: grid; gap: .7rem; }
+.choice { display: block; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; }
+.choice span { display: block; padding: .9rem 1.1rem; background: var(--note); border: 1.5px solid #d8d3c7; border-radius: 14px; font-weight: 400; }
+.choice strong { background: var(--note-tan); padding: 0 .3em; }
+.choice small { display: block; font-size: .85rem; color: #6d685e; margin-top: .2rem; }
+.choice input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; }
+.choice input:focus-visible + span { box-shadow: 0 0 0 3px rgba(217,166,60,.4); }
+.choice input:disabled + span { opacity: .45; cursor: not-allowed; }
+.paused-note { font-weight: 400; font-size: .9rem; color: #6d685e; }
+
+/* Tick boxes */
+.tick { display: flex; gap: .7rem; align-items: flex-start; font-weight: 400; margin-bottom: .6rem; cursor: pointer; }
+.tick input { width: 20px; height: 20px; margin-top: .15rem; accent-color: var(--note-gold); flex: none; }
+
+/* Buttons */
+.nav-row { display: flex; gap: 1rem; justify-content: space-between; margin-top: 2.5rem; }
+.nav-row .next { margin-left: auto; background: var(--pill); }
+.form-wrap button.pill { font: inherit; font-size: 1.1rem; color: var(--ink); cursor: pointer; }
+.form-wrap button.pill:disabled { opacity: .5; cursor: wait; }
+
+.form-status { font-weight: 500; }
+.form-help { margin-top: 3rem; font-size: .9rem; color: #6d685e; }
+
+/* Booking calendar */
+.days { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .5rem; margin-bottom: 1.2rem; }
+.day { flex: none; min-width: 5.2rem; text-align: center; padding: .6rem .4rem; border: 1.5px solid #d8d3c7; border-radius: 12px; background: #fff; cursor: pointer; font: 400 .9rem var(--sans); }
+.day strong { display: block; font-size: 1.3rem; }
+.day[aria-pressed=true] { border-color: var(--ink); background: var(--yellow); }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
+.slot { padding: .55rem; border: 1.5px solid #d8d3c7; border-radius: 999px; background: #fff; cursor: pointer; font: 500 .95rem var(--sans); }
+.slot[aria-pressed=true] { border-color: var(--ink); background: var(--yellow); }
+.tz { font-size: .85rem; color: #6d685e; }
