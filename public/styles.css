@@ -60,7 +60,7 @@ img { background: #dcdcdc; color: transparent; }
 
 /* ---------- Hero ---------- */
 .hero {
-  background: var(--sky) url("/images/sky.webp") center top / cover no-repeat;
+  background: var(--sky) url("/images/sky-v2.webp") center bottom / cover no-repeat;
   padding: 4rem 1rem 6rem; overflow: hidden;
 }
 .nav { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
@@ -168,7 +168,7 @@ img { background: #dcdcdc; color: transparent; }
 .footnote { text-align: center; font-style: italic; font-size: 1.4rem; letter-spacing: .03em; margin-top: 4rem; }
 
 /* ---------- Footer ---------- */
-.footer { text-align: center; padding: 16rem 1rem 3rem; background: var(--sky) url("/images/sky.webp") center 20% / cover no-repeat; }
+.footer { text-align: center; padding: 16rem 1rem 3rem; background: var(--sky) url("/images/sky-v2.webp") center 20% / cover no-repeat; }
 .wordmark-small { font-size: clamp(3rem, 8vw, 6.5rem); margin: 0; line-height: 1; }
 .footer-line { font-size: clamp(1.2rem, 2.2vw, 2rem); margin: .4rem 0 1.6rem; }
 .footer .contact { margin-top: 12rem; font-size: .9rem; }
