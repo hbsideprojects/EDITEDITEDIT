@@ -1,0 +1,9 @@
+{
+  "_note": "Art fair weeks when Hugo can't take calls or deliver. Dates are inclusive (YYYY-MM-DD). Add new fairs here. Used by the order/booking form once it is built.",
+  "applies_to": ["audit", "double"],
+  "periods": [
+    { "name": "AAF Battersea Spring 2027", "start": "2027-02-27", "end": "2027-03-10" },
+    { "name": "AAF Hampstead 2027",        "start": "2027-04-30", "end": "2027-05-11" },
+    { "name": "AAF Battersea Autumn 2027", "start": "2027-10-10", "end": "2027-10-22" }
+  ]
+}
