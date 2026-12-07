@@ -74,7 +74,7 @@
           </label>
           <label class="q">Upload 3–5 images that best represent your practice <b>*</b>
             <input type="file" name="images" accept="image/*" multiple required data-min-files="3" data-max-files="5" data-max-mb="10">
-            <small>JPG or PNG. Up to 10 MB each.</small>
+            <small>JPG or PNG. Up to 10 MB each. You can add them one at a time or all at once.</small>
           </label>
           <label class="q">Paste your current artist statement. Don't have one? Tell us in a few lines what you make and why. <b>*</b>
             <textarea name="statement" rows="6" required></textarea>
@@ -83,7 +83,7 @@
             <legend>Where have you exhibited? (galleries, fairs, platforms)</legend>
             <input type="text" name="exhibited_1"><input type="text" name="exhibited_2"><input type="text" name="exhibited_3"><input type="text" name="exhibited_4"><input type="text" name="exhibited_5">
           </fieldset>
-          <label class="q">What's the statement for? (open call, website, gallery, funding) Any word limit or deadline?
+          <label class="q">What's the statement for? (open call, website, gallery, funding) Any deadline?
             <textarea name="statement_purpose" rows="3"></textarea>
           </label>
         </div>
@@ -91,7 +91,7 @@
         <!-- Audit + Double -->
         <div data-for="audit double">
           <label class="q">Your website <b>*</b>
-            <input type="url" name="website" placeholder="https://" required>
+            <input type="text" name="website" placeholder="yourname.com" required data-web inputmode="url" autocapitalize="off">
           </label>
           <label class="q">Your social links (Instagram and any others) <b>*</b>
             <textarea name="social_links" rows="3" placeholder="instagram.com/yourname" required></textarea>
@@ -113,7 +113,7 @@
             <input type="text" name="instagram" placeholder="@yourname">
           </label>
           <label class="q">Website
-            <input type="url" name="website_optional" placeholder="https://">
+            <input type="text" name="website_optional" placeholder="yourname.com" data-web inputmode="url" autocapitalize="off">
           </label>
         </div>
 

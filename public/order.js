@@ -58,6 +58,47 @@
     return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
   }
 
+  // ---------- Adding files one at a time ----------
+  // Normally a second pick replaces the first. Here each pick is added to the
+  // list, shown underneath with a "remove" link.
+  const picked = new Map();
+  form.querySelectorAll('input[type=file][multiple]').forEach(input => {
+    picked.set(input, []);
+    const list = document.createElement('ul');
+    list.className = 'file-list';
+    input.after(list);
+    function sync() {
+      const dt = new DataTransfer();
+      picked.get(input).forEach(f => dt.items.add(f));
+      input.files = dt.files;
+      list.innerHTML = '';
+      picked.get(input).forEach((f, i) => {
+        const li = document.createElement('li');
+        li.textContent = f.name + ' ';
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'file-remove'; x.textContent = 'remove';
+        x.addEventListener('click', () => { picked.get(input).splice(i, 1); sync(); });
+        li.appendChild(x);
+        list.appendChild(li);
+      });
+    }
+    input.addEventListener('change', () => {
+      const have = picked.get(input);
+      for (const f of input.files) {
+        if (!have.some(h => h.name === f.name && h.size === f.size)) have.push(f);
+      }
+      sync();
+    });
+  });
+
+  // Websites: accept "yourname.com" and add https:// for them.
+  form.querySelectorAll('input[data-web]').forEach(el => {
+    el.addEventListener('blur', () => {
+      const v = el.value.trim();
+      if (v && !/^https?:\/\//i.test(v)) el.value = 'https://' + v;
+    });
+  });
+
   // ---------- Checking answers ----------
   function clearErrors(scope) {
     scope.querySelectorAll('.has-error').forEach(el => el.classList.remove('has-error'));
@@ -95,11 +136,13 @@
         if (el.required && !el.checked) { ok = false; flag(el.closest('.tick'), 'Please tick this box to continue.'); }
         return;
       }
+      if (el.dataset.web !== undefined && el.value.trim() && !/\.[a-z]{2,}/i.test(el.value)) {
+        ok = false; flag(el, 'Please check the web address, for example yourname.com'); return;
+      }
       if (!el.checkValidity()) {
         ok = false;
         flag(el, el.validity.valueMissing ? 'Please fill this in.'
           : el.type === 'email' ? 'Please check your email address.'
-          : el.type === 'url' ? 'Please enter a full web address, starting https://'
           : 'Please check this answer.');
       }
     });
