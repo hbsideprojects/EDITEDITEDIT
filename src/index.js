@@ -4,6 +4,7 @@
 // Every other address is a normal page from the public/ folder.
 // =========================================================
 import blackouts from '../config/blackouts.json';
+import { createLink, handleFiles } from './files.js';
 
 export default {
   async fetch(request, env) {
@@ -19,6 +20,10 @@ export default {
 
     if (url.pathname === '/api/order/status' && request.method === 'GET') {
       return handleStatus(url, env);
+    }
+
+    if (url.pathname.startsWith('/files/') && request.method === 'GET') {
+      return handleFiles(url, env);
     }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
@@ -110,6 +115,14 @@ async function handleOrder(request, env) {
     return json({ error: 'Your files could not be uploaded.' }, 502);
   }
 
+  // A private link to this order's files, to forward to Cameron and writers.
+  const origin = new URL(request.url).origin;
+  let filesUrl = null;
+  if (saved.length) {
+    try { filesUrl = `${origin}/files/${await createLink(env, orderKey)}`; }
+    catch (err) { console.error('Files link failed', err); }
+  }
+
   // 3. The Notion row, marked "Awaiting payment".
   const website = text('website') || text('website_optional');
   const consents = [
@@ -128,9 +141,10 @@ async function handleOrder(request, env) {
     'Heard about us': { multi_select: all('heard').map(n => ({ name: n })) },
     Audience: { multi_select: all('audience').map(n => ({ name: n })) },
     Consents: { rich_text: rt(consents) },
-    Files: { rich_text: rt(saved.length ? `R2 bucket edit-uploads, folder orders/${orderKey}/\n` + saved.map(k => k.split('/').slice(2).join('/')).join('\n') : 'No files') },
+    Files: { rich_text: rt(saved.length ? `Open with the "Order files" link. Stored in R2 bucket edit-uploads, folder orders/${orderKey}/\n` + saved.map(k => k.split('/').slice(2).join('/')).join('\n') : 'No files') },
   };
   if (website) props.Website = { url: website.slice(0, 2000) };
+  if (filesUrl) props['Order files'] = { url: filesUrl };
 
   // Longer answers go in the page itself, one heading each.
   const body = [];
@@ -159,7 +173,6 @@ async function handleOrder(request, env) {
   }
 
   // 4. The Stripe payment (embedded in our page).
-  const origin = new URL(request.url).origin;
   let session;
   try {
     session = await stripe(env, 'POST', '/v1/checkout/sessions', {

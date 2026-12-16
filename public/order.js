@@ -130,6 +130,7 @@
         if (files.length < min) { ok = false; flag(el, min > 1 ? `Please add at least ${min} files.` : 'Please add a file.'); }
         else if (files.length > max) { ok = false; flag(el, `Please add no more than ${max} files.`); }
         else if (files.some(f => f.size > mb * 1024 * 1024)) { ok = false; flag(el, `Each file must be under ${mb} MB.`); }
+        else if (el.name === 'images' && files.some(f => /\.(heic|heif)$/i.test(f.name))) { ok = false; flag(el, 'Please use JPG or PNG photos (HEIC files can\'t be opened by our writers).'); }
         return;
       }
       if (el.type === 'checkbox') {
