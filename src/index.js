@@ -198,6 +198,15 @@ async function handleOrder(request, env) {
     return json({ error: 'The payment form could not be opened.' }, 502);
   }
 
+  // Keep a short summary for the "new order" email sent once payment is confirmed.
+  await env.UPLOADS.put(`meta/${orderKey}.json`, JSON.stringify({
+    name, email, plan, pkg: pkg.name, amount: pkg.pence / 100,
+    what: text('what_you_make'), website, social: text('social_links') || text('instagram'),
+    purpose: text('statement_purpose'), audience: all('audience'), heard: all('heard'),
+    anything: text('anything_else'), files: saved.length, filesUrl,
+    notion: `https://www.notion.so/${pageId.replace(/-/g, '')}`,
+  }), { httpMetadata: { contentType: 'application/json' } }).catch(err => console.error('Order summary save failed', err));
+
   // Note the Stripe session on the Notion row (not essential, so don't fail on it).
   await notion(env, 'PATCH', `/v1/pages/${pageId}`, {
     properties: { 'Stripe session': { rich_text: rt(session.id) } },
@@ -225,7 +234,72 @@ async function handleStatus(url, env) {
       properties: { Status: { select: { name: 'Paid' } } },
     }).catch(err => console.error('Notion paid update failed', err));
   }
+  if (paid && s.metadata && s.metadata.order) {
+    await sendOrderAlert(env, s.metadata.order).catch(err => console.error('Order email failed', err));
+  }
   return json({ paid, status: s.status, plan: s.metadata && s.metadata.plan, email: s.customer_details && s.customer_details.email });
+}
+
+// ---------- "New order" email to the team ----------
+// Sent once per paid order, to the addresses in the ORDER_ALERT_TO secret
+// (comma-separated, e.g. "hugo@…, cameron@…"). It's a secret, not in this file,
+// so the addresses stay private and survive every deploy.
+const FROM = 'EDIT EDIT EDIT <orders@editeditedit.com>';
+
+async function sendOrderAlert(env, orderKey) {
+  if (!env.RESEND_API_KEY || !env.ORDER_ALERT_TO || !env.UPLOADS) return;
+  if (await env.UPLOADS.head(`meta/${orderKey}.sent`)) return; // already sent
+  const metaObj = await env.UPLOADS.get(`meta/${orderKey}.json`);
+  if (!metaObj) return;
+  const o = await metaObj.json();
+  const to = String(env.ORDER_ALERT_TO).split(',').map(x => x.trim()).filter(Boolean);
+
+  const rows = [
+    ['Package', `${o.pkg} · £${o.amount}`],
+    ['Name', o.name],
+    ['Email', o.email],
+    ['What they make', o.what],
+    ['Website', o.website],
+    ['Social', o.social],
+    ['Who to reach', (o.audience || []).join(', ')],
+    ['Statement for / deadline', o.purpose],
+    ['Heard about us', (o.heard || []).join(', ')],
+    ['Anything else', o.anything],
+  ].filter(([, v]) => v);
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
+<p><b>New paid order: ${esc(o.pkg)} for ${esc(o.name)}</b></p>
+<table cellpadding="4" style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>
+<p>${o.filesUrl ? `<a href="${o.filesUrl}">Open the order files</a> (${o.files} files, link works for 60 days, safe to forward to a writer)` : 'No files uploaded.'}</p>
+<p><a href="${o.notion}">Open the order in Notion</a></p>
+<p style="color:#666;font-size:13px">Reply to this email to write to the artist.</p></div>`;
+  const textBody = `New paid order: ${o.pkg} for ${o.name}\n\n` + rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
+    `\n\nOrder files: ${o.filesUrl || 'none'}\nNotion: ${o.notion}\n`;
+
+  await resend(env, 'POST', '/emails', {
+    from: FROM, to, reply_to: o.email,
+    subject: `[EDIT New order] ${o.pkg} · ${o.name}`,
+    html, text: textBody,
+  }, `order-${orderKey}`);
+  await env.UPLOADS.put(`meta/${orderKey}.sent`, new Date().toISOString());
+}
+
+async function resend(env, method, path, body, idempotencyKey) {
+  const res = await fetch('https://api.resend.com' + path, {
+    method,
+    headers: {
+      authorization: 'Bearer ' + env.RESEND_API_KEY,
+      'content-type': 'application/json',
+      ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${data.message || data.name || 'error'}`);
+  return data;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // ---------- Health check ----------
@@ -236,7 +310,18 @@ async function handleHealth(env) {
     stripe_publishable_key: !!env.STRIPE_PUBLISHABLE_KEY,
     notion_token: !!env.NOTION_TOKEN,
     uploads_bucket: !!env.UPLOADS,
+    resend_api_key: !!env.RESEND_API_KEY,
+    order_alert_to: env.ORDER_ALERT_TO ? String(env.ORDER_ALERT_TO).split(',').filter(x => x.trim()).length + ' address(es)' : false,
   };
+  if (env.RESEND_API_KEY) {
+    // A full-access key can list domains; a "sending only" key can't, which is fine.
+    out.resend_domain = await resend(env, 'GET', '/domains').then(
+      d => {
+        const dom = (d.data || []).find(x => x.name === 'editeditedit.com');
+        return dom ? `editeditedit.com: ${dom.status}` : 'editeditedit.com not added in Resend yet';
+      },
+      e => /restricted/i.test(e.message) ? 'key works (sending-only key, domain status not visible)' : String(e.message).slice(0, 120));
+  }
   if (env.STRIPE_SECRET_KEY) {
     out.stripe_mode = env.STRIPE_SECRET_KEY.startsWith('sk_test_') || env.STRIPE_SECRET_KEY.startsWith('rk_test_') ? 'test (sandbox)' : 'LIVE';
     out.stripe_works = await stripe(env, 'GET', '/v1/balance').then(() => true, e => String(e.message).slice(0, 120));

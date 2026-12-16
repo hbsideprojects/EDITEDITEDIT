@@ -24,3 +24,5 @@ Every change pushed to the `main` branch on GitHub goes live automatically on Cl
 - After paying, Stripe sends the visitor to `/thanks`, which marks the Notion row "Paid".
 - `/api/health` shows which accounts are connected (true/false only, never the keys).
 - Secrets (`STRIPE_SECRET_KEY`, `NOTION_TOKEN`) are set in Cloudflare: Worker "edit" > Settings > Variables and secrets (the runtime section, not the Build section).
+- `/files/<secret>`: private page with an order's files (previews, downloads, zip). Link is in the Notion "Order files" column; expires after 60 days.
+- New-order email: sent once per paid order via Resend from orders@editeditedit.com to the addresses in the `ORDER_ALERT_TO` secret (comma-separated). Needs the `RESEND_API_KEY` secret.
