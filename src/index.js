@@ -98,16 +98,14 @@ async function handleOrder(request, env) {
 
   // Spam check (Cloudflare Turnstile), once both keys are set up.
   if (turnstileOn(env)) {
-    const ok = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body: new URLSearchParams({
-        secret: env.TURNSTILE_SECRET,
-        response: text('cf-turnstile-response'),
-        remoteip: request.headers.get('cf-connecting-ip') || '',
-      }),
-    }).then(r => r.json()).then(d => d.success === true).catch(() => false);
-    if (!ok) return json({ error: 'The "are you human" check failed. Please reload the page and try again.' }, 400);
+    const check = await verifyTurnstile(env, text('cf-turnstile-response'), request.headers.get('cf-connecting-ip'));
+    if (!check.success) {
+      console.error('Turnstile failed', JSON.stringify(check));
+      const codes = (check['error-codes'] || []).join(', ') || 'no token';
+      return json({ error: `The "are you human" check failed (${codes}). Please reload the page and try again.` }, 400);
+    }
   }
+
   const all = k => form.getAll(k).map(v => String(v).trim()).filter(Boolean);
 
   const plan = text('plan');
@@ -486,6 +484,13 @@ async function handleHealth(env) {
   if (env.NOTION_TOKEN) {
     out.notion_can_see_submissions = await notion(env, 'GET', `/v1/data_sources/${NOTION_SUBMISSIONS}`).then(() => true, e => String(e.message).slice(0, 120));
   }
+  if (turnstileOn(env)) {
+    // A dummy token: Cloudflare answers "invalid-input-response" if the secret is right,
+    // "invalid-input-secret" if the secret is wrong.
+    const t = await verifyTurnstile(env, 'health-check');
+    const codes = t['error-codes'] || [];
+    out.turnstile_secret = codes.includes('invalid-input-secret') ? 'WRONG secret' : codes.includes('invalid-input-response') ? 'secret ok' : codes.join(', ') || 'unknown';
+  }
   if (env.UPLOADS) {
     out.uploads_works = await env.UPLOADS.list({ limit: 1 }).then(() => true, e => String(e.message).slice(0, 120));
   }
@@ -495,6 +500,14 @@ async function handleHealth(env) {
 // ---------- Helpers ----------
 // Turnstile is only switched on when both its keys exist, so adding one
 // without the other never blocks real orders.
+async function verifyTurnstile(env, token, ip) {
+  const body = new URLSearchParams({ secret: String(env.TURNSTILE_SECRET).trim(), response: token || '' });
+  if (ip) body.set('remoteip', ip);
+  return fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body })
+    .then(r => r.json())
+    .catch(err => ({ success: false, 'error-codes': ['network: ' + err.message] }));
+}
+
 function turnstileOn(env) {
   return !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY);
 }

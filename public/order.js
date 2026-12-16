@@ -210,7 +210,10 @@
     status.textContent = 'Uploading your files and preparing payment…';
 
     try {
-      const res = await fetch('/api/order', { method: 'POST', body: new FormData(form) });
+      const body = new FormData(form);
+      // Make sure the spam-check token is sent, wherever the widget put it.
+      if (turnstileId !== null && window.turnstile) body.set('cf-turnstile-response', window.turnstile.getResponse(turnstileId) || '');
+      const res = await fetch('/api/order', { method: 'POST', body });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Something went wrong.');
       status.textContent = '';
