@@ -28,6 +28,8 @@
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGzEO4ecbMLblDKr",
     "STRIPE_PUBLISHABLE_KEY": "pk_test_51Ujpjd3d0QBdMwZ7BVILoW7VLj6lTls3jgUnR0WYRRntzVDkl7CPKnCJpFmnZONNUwQ612WjuwUNzauLaH2j9Sj000X5CAkdAW"
   },
+  // Every day at 03:00 UTC: tidy unpaid orders (see cleanUpUnpaid in src/index.js).
+  "triggers": { "crons": ["0 3 * * *"] },
   // Lets you read the Worker's logs in the Cloudflare dashboard (Observability tab).
   "observability": { "enabled": true }
 }

@@ -7,6 +7,11 @@ import blackouts from '../config/blackouts.json';
 import { createLink, handleFiles } from './files.js';
 
 export default {
+  // Runs once a day (see "triggers" in wrangler.jsonc): tidies unpaid orders.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cleanUpUnpaid(env));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -395,6 +400,61 @@ async function resend(env, method, path, body, idempotencyKey) {
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- Daily clean-up of unpaid orders ----------
+// Decided 5 Dec: unpaid forms are kept as "Not paid" for a follow-up nudge,
+// then deleted after 7 days. Here:
+//  - "Awaiting payment" for over 24 hours -> "Not paid"
+//  - "Not paid" for over 7 days -> files deleted from R2, Notion row moved to
+//    Notion's trash (restorable there for 30 days)
+// Paid orders are never touched.
+const NOT_PAID_AFTER_HOURS = 24;
+const DELETE_AFTER_DAYS = 7;
+
+export async function cleanUpUnpaid(env, now = new Date()) {
+  if (!env.NOTION_TOKEN || !env.UPLOADS) return { skipped: true };
+  const done = { markedNotPaid: 0, deleted: 0 };
+  const before = h => new Date(now.getTime() - h * 3600e3).toISOString();
+
+  for (const row of await queryRows(env, 'Awaiting payment', before(NOT_PAID_AFTER_HOURS))) {
+    await notion(env, 'PATCH', `/v1/pages/${row.id}`, { properties: { Status: { select: { name: 'Not paid' } } } })
+      .then(() => done.markedNotPaid++, err => console.error('Mark not paid failed', err));
+  }
+
+  for (const row of await queryRows(env, 'Not paid', before(DELETE_AFTER_DAYS * 24))) {
+    try {
+      const filesText = (row.properties.Files?.rich_text || []).map(t => t.plain_text).join('');
+      const m = filesText.match(/orders\/([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8})\//);
+      if (m) {
+        const key = m[1];
+        const listed = await env.UPLOADS.list({ prefix: `orders/${key}/` });
+        const toDelete = listed.objects.map(o => o.key);
+        toDelete.push(`meta/${key}.json`, `meta/${key}.sent`, `meta/${key}.artist-sent`);
+        const link = row.properties['Order files']?.url || '';
+        const code = link.split('/files/')[1];
+        if (code && /^[0-9a-f]{48}$/.test(code)) toDelete.push(`links/${code}.json`);
+        await env.UPLOADS.delete(toDelete);
+      }
+      await notion(env, 'PATCH', `/v1/pages/${row.id}`, { in_trash: true });
+      done.deleted++;
+    } catch (err) {
+      console.error('Delete unpaid order failed', row.id, err);
+    }
+  }
+  console.log('Unpaid clean-up', JSON.stringify(done));
+  return done;
+}
+
+async function queryRows(env, status, createdBefore) {
+  const res = await notion(env, 'POST', `/v1/data_sources/${NOTION_SUBMISSIONS}/query`, {
+    filter: { and: [
+      { property: 'Status', select: { equals: status } },
+      { timestamp: 'created_time', created_time: { before: createdBefore } },
+    ] },
+    page_size: 100,
+  }).catch(err => { console.error('Notion query failed', err); return { results: [] }; });
+  return res.results || [];
 }
 
 // ---------- Health check ----------
