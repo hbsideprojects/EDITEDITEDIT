@@ -11,11 +11,15 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/availability' && request.method === 'GET') {
-      return json({ paused: pausedPlans(new Date()) });
+      return json({ paused: pausedPlans(new Date()), turnstileSiteKey: turnstileOn(env) ? env.TURNSTILE_SITE_KEY : null });
     }
 
     if (url.pathname === '/api/order' && request.method === 'POST') {
       return handleOrder(request, env);
+    }
+
+    if (url.pathname === '/api/stripe-webhook' && request.method === 'POST') {
+      return handleWebhook(request, env);
     }
 
     if (url.pathname === '/api/order/status' && request.method === 'GET') {
@@ -86,6 +90,19 @@ async function handleOrder(request, env) {
   let form;
   try { form = await request.formData(); } catch { return json({ error: 'Your answers could not be read.' }, 400); }
   const text = k => String(form.get(k) || '').trim();
+
+  // Spam check (Cloudflare Turnstile), once both keys are set up.
+  if (turnstileOn(env)) {
+    const ok = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: new URLSearchParams({
+        secret: env.TURNSTILE_SECRET,
+        response: text('cf-turnstile-response'),
+        remoteip: request.headers.get('cf-connecting-ip') || '',
+      }),
+    }).then(r => r.json()).then(d => d.success === true).catch(() => false);
+    if (!ok) return json({ error: 'The "are you human" check failed. Please reload the page and try again.' }, 400);
+  }
   const all = k => form.getAll(k).map(v => String(v).trim()).filter(Boolean);
 
   const plan = text('plan');
@@ -228,16 +245,94 @@ async function handleStatus(url, env) {
   catch (err) { console.error(err); return json({ error: 'Could not check the payment.' }, 502); }
 
   const paid = s.payment_status === 'paid';
+  if (paid) await markPaid(env, s);
+  return json({ paid, status: s.status, plan: s.metadata && s.metadata.plan, email: s.customer_details && s.customer_details.email });
+}
+
+// Everything that happens once an order is paid. Safe to run more than once:
+// the thank-you page and Stripe's webhook can both call it.
+async function markPaid(env, s) {
   const pageId = s.metadata && s.metadata.notion_page;
-  if (paid && pageId && env.NOTION_TOKEN) {
+  const order = s.metadata && s.metadata.order;
+  if (pageId && env.NOTION_TOKEN) {
     await notion(env, 'PATCH', `/v1/pages/${pageId}`, {
       properties: { Status: { select: { name: 'Paid' } } },
     }).catch(err => console.error('Notion paid update failed', err));
   }
-  if (paid && s.metadata && s.metadata.order) {
-    await sendOrderAlert(env, s.metadata.order).catch(err => console.error('Order email failed', err));
+  if (order) {
+    await sendOrderAlert(env, order).catch(err => console.error('Order email failed', err));
+    await sendArtistConfirmation(env, order).catch(err => console.error('Artist email failed', err));
   }
-  return json({ paid, status: s.status, plan: s.metadata && s.metadata.plan, email: s.customer_details && s.customer_details.email });
+}
+
+// ---------- Stripe webhook ----------
+// Stripe calls /api/stripe-webhook when a payment completes, so the order is
+// marked Paid and emails go out even if the buyer closes the tab early.
+// The signature check proves the message really came from Stripe.
+async function handleWebhook(request, env) {
+  if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: 'Webhook not set up' }, 503);
+  const payload = await request.text();
+  const sig = request.headers.get('stripe-signature') || '';
+  if (!(await validStripeSignature(payload, sig, env.STRIPE_WEBHOOK_SECRET))) {
+    return json({ error: 'Bad signature' }, 400);
+  }
+  const event = JSON.parse(payload);
+  const s = event.data && event.data.object;
+  if (s && s.object === 'checkout.session' &&
+      ['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type) &&
+      s.payment_status === 'paid') {
+    await markPaid(env, s);
+  }
+  return json({ received: true });
+}
+
+async function validStripeSignature(payload, header, secret) {
+  const parts = Object.fromEntries(header.split(',').map(p => p.split('=')).filter(p => p.length === 2 && p[0] === 't'));
+  const t = parts.t;
+  const v1s = header.split(',').filter(p => p.startsWith('v1=')).map(p => p.slice(3));
+  if (!t || !v1s.length) return false;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // older than 5 minutes
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${payload}`)));
+  const hex = [...mac].map(b => b.toString(16).padStart(2, '0')).join('');
+  return v1s.some(v => timingSafeEqual(v, hex));
+}
+
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+// ---------- "Got it" email to the artist ----------
+const WHAT_NEXT = {
+  edit: 'Your writer will read everything you sent. Next, we\'ll book a 30-minute video call with you, then your new statement arrives within 10 days.',
+  audit: 'We\'ll go through your website and online presence. Next, we\'ll book a 30-minute video call with you, then your audit report arrives within 10 days.',
+  double: 'Your writer will read everything you sent, and we\'ll go through your website and online presence. Next, we\'ll book one 30-minute video call with you, then your new statement and audit report arrive within 10 days.',
+};
+
+async function sendArtistConfirmation(env, orderKey) {
+  if (!env.RESEND_API_KEY || !env.UPLOADS) return;
+  if (await env.UPLOADS.head(`meta/${orderKey}.artist-sent`)) return;
+  const metaObj = await env.UPLOADS.get(`meta/${orderKey}.json`);
+  if (!metaObj) return;
+  const o = await metaObj.json();
+  const first = String(o.name || '').split(' ')[0] || 'there';
+  const next = WHAT_NEXT[o.plan] || WHAT_NEXT.edit;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
+<p>Hi ${esc(first)},</p>
+<p><b>Got it. Over to us now.</b></p>
+<p>Thank you for ordering ${esc(o.pkg)} (£${o.amount}). Your payment went through and we have your answers and files.</p>
+<p>${esc(next)}</p>
+<p>Any questions, just reply to this email.</p>
+<p>EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
+  const textBody = `Hi ${first},\n\nGot it. Over to us now.\n\nThank you for ordering ${o.pkg} (£${o.amount}). Your payment went through and we have your answers and files.\n\n${next}\n\nAny questions, just reply to this email.\n\nEDIT EDIT EDIT\nediteditedit.com\n`;
+  await resend(env, 'POST', '/emails', {
+    from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [o.email], reply_to: 'words@editeditedit.com',
+    subject: 'Got it. Over to us now.', html, text: textBody,
+  }, `artist-${orderKey}`);
+  await env.UPLOADS.put(`meta/${orderKey}.artist-sent`, new Date().toISOString());
 }
 
 // ---------- "New order" email to the team ----------
@@ -311,6 +406,8 @@ async function handleHealth(env) {
     notion_token: !!env.NOTION_TOKEN,
     uploads_bucket: !!env.UPLOADS,
     resend_api_key: !!env.RESEND_API_KEY,
+    stripe_webhook_secret: !!env.STRIPE_WEBHOOK_SECRET,
+    turnstile: turnstileOn(env) ? 'on' : (env.TURNSTILE_SECRET ? 'secret set, site key missing' : env.TURNSTILE_SITE_KEY ? 'site key set, secret missing' : false),
     order_alert_to: env.ORDER_ALERT_TO ? String(env.ORDER_ALERT_TO).split(',').filter(x => x.trim()).length + ' address(es)' : false,
   };
   if (env.RESEND_API_KEY) {
@@ -336,6 +433,12 @@ async function handleHealth(env) {
 }
 
 // ---------- Helpers ----------
+// Turnstile is only switched on when both its keys exist, so adding one
+// without the other never blocks real orders.
+function turnstileOn(env) {
+  return !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY);
+}
+
 async function stripe(env, method, path, params) {
   const res = await fetch('https://api.stripe.com' + path, {
     method,

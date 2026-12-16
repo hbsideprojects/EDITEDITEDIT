@@ -36,6 +36,7 @@
 
   // ---------- Paused packages (art fairs, holidays) ----------
   fetch('/api/availability').then(r => r.ok ? r.json() : null).then(data => {
+    if (data && data.turnstileSiteKey) loadTurnstile(data.turnstileSiteKey);
     if (!data || !data.paused) return;
     const notes = [];
     for (const [p, until] of Object.entries(data.paused)) {
@@ -53,6 +54,21 @@
     }
     applyPlan();
   }).catch(() => {});
+
+  // ---------- Spam check (Cloudflare Turnstile) ----------
+  // Usually invisible; sometimes asks the visitor to tick a box.
+  let turnstileId = null;
+  function loadTurnstile(sitekey) {
+    window.onTurnstileLoad = () => {
+      const box = document.getElementById('turnstile');
+      box.hidden = false;
+      turnstileId = window.turnstile.render(box, { sitekey, theme: 'light' });
+    };
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit';
+    s.async = true;
+    document.head.appendChild(s);
+  }
 
   function formatDate(iso) {
     return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -201,6 +217,7 @@
       await showPayment(data);
     } catch (err) {
       status.textContent = err.message + ' Please try again, or email words@editeditedit.com.';
+      if (turnstileId !== null && window.turnstile) window.turnstile.reset(turnstileId);
     } finally {
       button.disabled = false;
       button.textContent = 'Continue to payment';
