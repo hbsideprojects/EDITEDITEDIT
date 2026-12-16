@@ -17,8 +17,10 @@ body.admin { background: var(--paper); font-family: var(--sans); }
 .card h2 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .3rem; }
 .card > p.help { margin: 0 0 1.2rem; color: #6d685e; font-size: .9rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 1.2rem; }
-.hours { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
-.hours label { font-size: .8rem; text-transform: capitalize; }
+.hours { display: grid; grid-template-columns: 1fr; gap: .35rem; }
+.hours label { display: flex; align-items: center; gap: .8rem; font-size: .85rem; text-transform: capitalize; margin: 0; }
+.hours label input { margin: 0 !important; flex: 1; }
+.hours label { min-width: 0; }
 .hosts { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
 .check { display: flex; gap: .5rem; align-items: center; font-weight: 400; }
 .check input { width: 18px; height: 18px; accent-color: var(--note-gold); }
@@ -33,7 +35,7 @@ table.bo input { margin: 0; }
 .status-list { list-style: none; padding: 0; margin: .6rem 0 0; font-size: .92rem; }
 .status-list li { padding: .35rem 0; border-bottom: 1px dashed #e3dfd5; }
 code { background: var(--note); padding: .05em .35em; border-radius: 4px; font-size: .9em; }
-@media (max-width: 760px) { .hosts { grid-template-columns: 1fr; } .hours { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .hosts { grid-template-columns: 1fr; } }
 
 /* Tabs */
 .tabs, .client-tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; align-items: center; }
@@ -66,3 +68,14 @@ code { background: var(--note); padding: .05em .35em; border-radius: 4px; font-s
 .deliver .help { font-size: .85rem; color: #6d685e; }
 .deliver .preview { width: 100%; height: 420px; border: 1px solid #d8d3c7; border-radius: 8px; background: #fff; margin-top: .8rem; }
 @media (max-width: 760px) { .stages { font-size: .68rem; } .client .links { margin-left: 0; width: 100%; } }
+
+/* Availability */
+.section-title { font-size: 1.3rem; font-weight: 600; margin: .4rem 0 .3rem; }
+#avail-view > div > .help, #avail-hosts > .help { color: #6d685e; font-size: .9rem; margin: 0 0 1rem; }
+.block-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .8rem; align-items: end; }
+.block-form label { margin-bottom: .7rem; }
+.block-form .check, .block-form [data-add] { margin-bottom: .9rem; }
+.block-form label[hidden] { display: none; }
+.card h3 { font-size: 1rem; font-weight: 600; margin: 1rem 0 .3rem; }
+.card details { margin-top: 1rem; font-size: .92rem; }
+.card details summary { cursor: pointer; font-weight: 500; }

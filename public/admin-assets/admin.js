@@ -1,14 +1,23 @@
 // Admin dashboard: loads the booking settings, lets Hugo change them, saves them.
 (function () {
   const root = document.getElementById('app');
-  root.innerHTML = `<nav class="tabs"><button type="button" data-tab="clients" aria-pressed="true">Clients</button><button type="button" data-tab="settings" aria-pressed="false">Call settings</button></nav>
-    <div id="clients-view"><p>Loading clients…</p></div><div id="settings-view" hidden></div>`;
+  root.innerHTML = `<nav class="tabs" aria-label="Dashboard sections">
+      <button type="button" data-tab="clients" aria-pressed="true">Clients</button>
+      <button type="button" data-tab="avail" aria-pressed="false">Availability</button>
+      <button type="button" data-tab="settings" aria-pressed="false">Settings</button></nav>
+    <div id="clients-view" data-view="clients"><p>Loading clients…</p></div>
+    <div id="avail-view" data-view="avail" hidden><div id="avail-blocks"></div><div id="avail-hosts"></div></div>
+    <div id="settings-view" data-view="settings" hidden></div>`;
   const app = document.getElementById('settings-view');
-  root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-    root.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    document.getElementById('clients-view').hidden = b.dataset.tab !== 'clients';
-    app.hidden = b.dataset.tab !== 'settings';
-  });
+  const hostsBox = document.getElementById('avail-hosts');
+  const show = tab => {
+    root.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === tab));
+    root.querySelectorAll('[data-view]').forEach(v => { v.hidden = v.dataset.view !== tab; });
+    if (tab === 'avail' && window.EDIT_AVAIL) window.EDIT_AVAIL.load();
+    history.replaceState(null, '', '#' + tab);
+  };
+  root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
+  if (['avail', 'settings'].includes(location.hash.slice(1))) setTimeout(() => show(location.hash.slice(1)), 0);
   const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const PLANS = { edit: 'the Edit', audit: 'the Audit', double: 'the Double' };
   let S = null, robot = null;
@@ -38,7 +47,7 @@
       <label class="check"><input type="checkbox" data-h="blackouts"${x.blackouts ? ' checked' : ''}> No calls during art fair blackouts</label>
       <p style="font-weight:500;margin:.8rem 0 .3rem">Working hours, in ${h(x.timeZone)}</p>
       <p class="help" style="margin:0 0 .5rem;font-size:.8rem;color:#6d685e">Like 09:00-17:00, or 09:00-12:00, 14:00-17:00. Leave empty for a day off.</p>
-      <div class="hours">${DAYS.map(d => `<label>${d}<input type="text" data-day="${d}" value="${h((x.hours || {})[d])}"></label>`).join('')}</div>
+      <div class="hours">${DAYS.map(d => `<label><span style="width:2.4rem">${d}</span><input type="text" data-day="${d}" value="${h((x.hours || {})[d])}"></label>`).join('')}</div>
     </div>`;
   }
 
@@ -63,7 +72,6 @@
       </div>
       <label>Holiday pause word<input type="text" data-k="pauseKeyword" value="${h(S.pauseKeyword)}"><small style="font-weight:400;color:#6d685e">An all-day event with this title in someone's Google Calendar hides their calls and pauses their packages.</small></label>
     </div>
-    <div class="hosts">${Object.entries(S.hosts).map(([id, x]) => hostCard(id, x)).join('')}</div>
     <div class="card"><h2>Art fair blackouts</h2>
       <p class="help">Packages ticked below can't be ordered from ${'<input type="number" id="bo-days" style="display:inline-block;width:4.5rem;margin:0 .3rem" value="' + h(b.pause_orders_days_before) + '">'} days before each period until it ends.</p>
       <table class="bo"><thead><tr><th>Name</th><th>From</th><th>To (inclusive)</th><th></th></tr></thead>
@@ -79,15 +87,20 @@
     </div>
     <div class="savebar"><span class="msg" id="msg"></span><button type="button" class="pill" id="save" style="background:var(--yellow)">Save changes</button></div>`;
 
+    hostsBox.innerHTML = `<h2 class="section-title">Working hours</h2>
+      <p class="help">When each person can take calls, every week. One-off days off and busy times go in "Block out time" above, or straight in your Google Calendar.</p>
+      <div class="hosts">${Object.entries(S.hosts).map(([id, x]) => hostCard(id, x)).join('')}</div>
+      <p><button type="button" class="pill" id="save2" style="background:var(--yellow)">Save working hours</button> <span class="msg" id="msg2"></span></p>`;
+    hostsBox.querySelector('#save2').onclick = () => save(hostsBox.querySelector('#msg2'));
     app.querySelector('#bo-add').onclick = () => { collect(); S.blackouts.periods.push({ name: '', start: '', end: '' }); render(); };
     app.querySelectorAll('[data-remove]').forEach(btn => btn.onclick = () => { collect(); S.blackouts.periods.splice(+btn.dataset.remove, 1); render(); });
-    app.querySelector('#save').onclick = save;
+    app.querySelector('#save').onclick = () => save(app.querySelector('#msg'));
     app.querySelector('#check').onclick = runCheck;
   }
 
   function collect() {
     app.querySelectorAll('[data-k]').forEach(i => { S[i.dataset.k] = i.type === 'number' ? Number(i.value) : i.value.trim(); });
-    app.querySelectorAll('[data-host]').forEach(card => {
+    document.querySelectorAll('[data-host]').forEach(card => {
       const x = S.hosts[card.dataset.host];
       card.querySelectorAll('[data-h]').forEach(i => { x[i.dataset.h] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
       card.querySelectorAll('[data-day]').forEach(i => { x.hours[i.dataset.day] = i.value.trim(); });
@@ -99,16 +112,16 @@
     S.blackouts.applies_to = [...app.querySelectorAll('[data-applies]')].filter(i => i.checked).map(i => i.dataset.applies);
   }
 
-  async function save() {
+  async function save(msg) {
     collect();
-    const msg = app.querySelector('#msg');
     msg.className = 'msg'; msg.textContent = 'Saving…';
     const r = await fetch('/admin/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(S) });
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) { location.href = '/admin'; return; }
     if (!r.ok) { msg.className = 'msg bad'; msg.textContent = (d.errors || [d.error || 'Could not save.']).join(' '); return; }
+    const which = msg.id;
     S = d.settings; render();
-    const m = app.querySelector('#msg'); m.className = 'msg ok'; m.textContent = 'Saved. The website uses the new settings within a minute.';
+    const m = document.getElementById(which); m.className = 'msg ok'; m.textContent = 'Saved. The website uses the new settings within a minute.';
   }
 
   async function runCheck() {
@@ -124,5 +137,5 @@
   }
 
   load();
-  window.EDIT_ADMIN = { h };
+  window.EDIT_ADMIN = { h, hosts: () => S && S.hosts };
 })();

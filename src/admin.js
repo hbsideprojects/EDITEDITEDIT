@@ -8,6 +8,7 @@ import { DEFAULTS, getSettings, slotsFor } from './calls.js';
 import { saveSettings } from './booking/settings.js';
 import { googleSource } from './booking/google.js';
 import { json, esc } from './index.js';
+import { availabilityInfo, addBlock, removeBlock } from './availability.js';
 import { listClients, moveClient, previewDelivery, deliverClient, inviteClient, STAGES, LABELS } from './clients.js';
 
 const COOKIE = 'edit_admin';
@@ -59,6 +60,14 @@ export async function handleAdmin(request, url, env) {
   }
   if (path === '/admin/api/clients/preview' && request.method === 'GET') {
     return previewDelivery(env, url).catch(err => json({ error: err.message }, 502));
+  }
+  // Availability: blocked-out time, written into Google Calendar
+  if (path === '/admin/api/availability' && request.method === 'GET') {
+    return availabilityInfo(env).catch(err => json({ error: err.message }, 502));
+  }
+  if (path === '/admin/api/availability/block' && (request.method === 'POST' || request.method === 'DELETE')) {
+    let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+    return (request.method === 'POST' ? addBlock(env, body) : removeBlock(env, body)).catch(err => json({ error: err.message }, 502));
   }
   if (path === '/admin/api/clients/invite' && request.method === 'POST') {
     let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
@@ -158,7 +167,7 @@ function dashboard() {
   return new Response(`${head('Dashboard')}<body class="admin">
 <header class="admin-top"><span class="mono admin-brand">EDIT_EDIT_EDIT</span><span>Admin</span><a href="/admin/logout">Log out</a></header>
 <main id="app" class="admin-main"><p>Loading…</p></main>
-<script src="/admin-assets/admin.js" defer></script><script src="/admin-assets/clients.js" defer></script></body></html>`, { headers: htmlHeaders() });
+<script src="/admin-assets/admin.js" defer></script><script src="/admin-assets/clients.js" defer></script><script src="/admin-assets/availability.js" defer></script></body></html>`, { headers: htmlHeaders() });
 }
 
 function page(title, body, status) {
