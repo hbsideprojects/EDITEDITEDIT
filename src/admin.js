@@ -42,6 +42,9 @@ export async function handleAdmin(request, url, env) {
   if (path === '/admin/api/settings' && request.method === 'PUT') {
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+    // Blocked-out times are changed only from the Availability tab, so keep the saved ones.
+    const current = await getSettings(env);
+    for (const [id, h] of Object.entries(body.hosts || {})) if (current.hosts[id]) h.blocks = current.hosts[id].blocks || [];
     const r = await saveSettings(env.UPLOADS, DEFAULTS, body);
     if (r.errors) return json({ errors: r.errors }, 400);
     return json({ ok: true, settings: r.value });

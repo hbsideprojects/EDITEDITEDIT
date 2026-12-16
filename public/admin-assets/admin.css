@@ -4,7 +4,7 @@ body.admin { background: var(--paper); font-family: var(--sans); }
 .admin-login { max-width: 380px; margin: 12vh auto; padding: 2rem; background: #fff; border-radius: 16px; border: 1px solid #e3dfd5; }
 .admin-login h1 { font-size: 2rem; margin: .4rem 0 1.4rem; font-weight: 600; }
 .admin label { display: block; font-weight: 500; margin-bottom: 1rem; font-size: .95rem; }
-.admin input[type=text], .admin input[type=password], .admin input[type=number], .admin input[type=date], .admin input[type=url], .admin select {
+.admin input[type=text], .admin input[type=password], .admin input[type=number], .admin input[type=date], .admin input[type=time], .admin input[type=url], .admin select {
   display: block; width: 100%; margin-top: .35rem; padding: .55rem .7rem; font: 400 .95rem var(--sans);
   border: 1.5px solid #d8d3c7; border-radius: 8px; background: #fff; color: var(--ink);
 }

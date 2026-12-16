@@ -54,6 +54,17 @@ function validate(s, defaults) {
     if (!validTimeZone(h.timeZone)) errors.push(`${h.name}: unknown time zone "${h.timeZone}".`);
     if (h.calendarId && !/^[^\s@]+@[^\s@]+$/.test(h.calendarId)) errors.push(`${h.name}: the calendar ID looks wrong (it is usually an email address).`);
     if (h.videoLink && !/^https:\/\/\S+$/.test(h.videoLink)) errors.push(`${h.name}: the video link must start with https://`);
+    const D = /^\d{4}-\d{2}-\d{2}$/;
+    h.blocks = (Array.isArray(h.blocks) ? h.blocks : []).filter(x => x && D.test(x.start || '')).map(x => ({
+      id: String(x.id || crypto.randomUUID().slice(0, 8)).replace(/[^\w-]/g, '').slice(0, 20),
+      start: x.start, end: D.test(x.end || '') && x.end >= x.start ? x.end : x.start,
+      allDay: !!x.allDay, from: x.allDay ? '' : String(x.from || ''), to: x.allDay ? '' : String(x.to || ''),
+      repeat: x.repeat === 'weekly' ? 'weekly' : 'none', until: x.repeat === 'weekly' && D.test(x.until || '') ? x.until : '',
+      note: String(x.note || '').slice(0, 80),
+    }));
+    for (const x of h.blocks) {
+      if (!x.allDay && !parseHours(`${x.from}-${x.to}`).length) errors.push(`${h.name}: a blocked time needs a start and an end (end after start).`);
+    }
     for (const d of WEEKDAYS) {
       const t = String((h.hours || {})[d] || '').trim();
       if (t && !parseHours(t).length) errors.push(`${h.name}, ${d}: write hours like 09:00-17:00 (or leave empty for a day off).`);

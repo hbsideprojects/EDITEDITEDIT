@@ -25,11 +25,11 @@ export const DEFAULTS = {
   pauseKeyword: 'EDIT pause',
   hosts: {
     cameron: {
-      name: 'Cameron', calendarId: '', timeZone: 'America/New_York', videoLink: '', blackouts: false,
+      name: 'Cameron', calendarId: '', timeZone: 'America/New_York', videoLink: '', blackouts: false, blocks: [],
       hours: { mon: '10:00-17:00', tue: '10:00-17:00', wed: '10:00-17:00', thu: '10:00-17:00', fri: '10:00-17:00', sat: '', sun: '' },
     },
     hugo: {
-      name: 'Hugo', calendarId: '', timeZone: 'Europe/London', videoLink: '', blackouts: true,
+      name: 'Hugo', calendarId: '', timeZone: 'Europe/London', videoLink: '', blackouts: true, blocks: [],
       hours: { mon: '09:00-17:00', tue: '09:00-17:00', wed: '09:00-17:00', thu: '09:00-17:00', fri: '09:00-17:00', sat: '', sun: '' },
     },
   },

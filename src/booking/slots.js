@@ -43,10 +43,36 @@ function inBlackout(host, start, end, blackouts) {
   return (blackouts.periods || []).some(p => b >= p.start && a <= p.end);
 }
 
+// Blocked-out time set in the admin dashboard (not in any calendar).
+// A block covers dates start..end (inclusive); "weekly" repeats that span
+// every 7 days until `until` (or forever). Timed blocks cover from-to on
+// each of those days, in the host's own time zone.
+export function blockCoversDay(b, day) {
+  const end = b.end || b.start;
+  if (day < b.start) return false;
+  if (b.repeat !== 'weekly') return day <= end;
+  if (b.until && day > b.until) return false;
+  const diff = Math.round((Date.parse(day + 'T12:00:00Z') - Date.parse(b.start + 'T12:00:00Z')) / 864e5);
+  const span = Math.round((Date.parse(end + 'T12:00:00Z') - Date.parse(b.start + 'T12:00:00Z')) / 864e5) + 1;
+  return diff % 7 < Math.min(span, 7);
+}
+
+function inBlocks(host, start, end) {
+  if (!host.blocks || !host.blocks.length) return false;
+  const s = wallClock(start, host.timeZone);
+  const endMin = wallClock(new Date(end.getTime() - 1), host.timeZone).minutes + 1;
+  return host.blocks.some(b => {
+    if (!blockCoversDay(b, s.date)) return false;
+    if (b.allDay) return true;
+    const [a, z] = parseHours(`${b.from}-${b.to}`)[0] || [0, 0];
+    return s.minutes < z && endMin > a;
+  });
+}
+
 /**
  * Every free call start time.
  *  settings: { callMinutes, noticeHours, daysAhead, gapMinutes, stepMinutes, blackouts }
- *  hosts:    [{ id, timeZone, hours: { mon: "09:00-17:00", … }, blackouts: bool }]
+ *  hosts:    [{ id, timeZone, hours: { mon: "09:00-17:00", … }, blackouts: bool, blocks: [...] }]
  *  busy:     { hostId: [{ start, end }] }   (from the calendar)
  *  pauses:   { hostId: [{ start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }] }  (inclusive dates)
  * Returns an array of ISO strings (UTC), sorted.
@@ -63,6 +89,7 @@ export function freeSlots({ settings, hosts, busy = {}, pauses = {}, now = new D
     const start = new Date(t), end = new Date(t + len);
     const ok = hosts.every(h =>
       inWorkingHours(h, start, end) &&
+      !inBlocks(h, start, end) &&
       !overlaps(start, end, busy[h.id] || [], gap) &&
       !inBlackout(h, start, end, settings.blackouts) &&
       !(pauses[h.id] || []).some(p => {

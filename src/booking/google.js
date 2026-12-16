@@ -118,29 +118,6 @@ export function googleSource(rawKey, fetchFn = fetch) {
       return { id: made.id, meetLink: null };
     },
 
-    // Blocked-out time added from the admin dashboard: a normal "busy" event
-    // in the person's own Google Calendar, tagged so the dashboard can list it.
-    // allDay: start/end are 'YYYY-MM-DD' (end inclusive); otherwise ISO times.
-    async createBlock(calendarId, { summary, start, end, allDay, timeZone }) {
-      const body = allDay
-        ? { start: { date: start }, end: { date: addDays(end, 1) } }
-        : { start: { dateTime: start, timeZone: timeZone || 'UTC' }, end: { dateTime: end, timeZone: timeZone || 'UTC' } };
-      const made = await call('POST', `/calendars/${encodeURIComponent(calendarId)}/events`, {
-        ...body, summary, transparency: 'opaque', reminders: { useDefault: false },
-        extendedProperties: { private: { editBlock: '1' } },
-      });
-      return { id: made.id };
-    },
-
-    async listBlocks(calendarId, from, to) {
-      const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', orderBy: 'startTime', privateExtendedProperty: 'editBlock=1', maxResults: '100' });
-      const data = await call('GET', `/calendars/${encodeURIComponent(calendarId)}/events?${q}`);
-      return (data.items || []).filter(e => e.status !== 'cancelled').map(e => ({
-        id: e.id, summary: e.summary || '', allDay: !!e.start.date,
-        start: e.start.date || e.start.dateTime, end: e.start.date ? addDays(e.end.date, -1) : e.end.dateTime,
-      }));
-    },
-
     async deleteEvent(calendarId, eventId) {
       await call('DELETE', `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`).catch(err => {
         if (!/Google (404|410)/.test(err.message)) throw err;
