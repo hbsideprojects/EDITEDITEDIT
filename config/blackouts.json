@@ -1,5 +1,5 @@
 {
-  "_note": "Art fair weeks when Hugo can't take calls or deliver. Dates are inclusive (YYYY-MM-DD). Add new fairs here. Used by the order/booking form once it is built.",
+  "_note": "Starting list only: once Hugo saves blackouts in the admin dashboard (/admin), the dashboard list is used instead. Art fair weeks when Hugo can't take calls or deliver. Dates are inclusive (YYYY-MM-DD).",
   "applies_to": [
     "audit",
     "double"

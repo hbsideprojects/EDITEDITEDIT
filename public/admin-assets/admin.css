@@ -1,0 +1,36 @@
+/* Admin dashboard: plain and practical, in the site's colours and fonts */
+body.admin { background: var(--paper); font-family: var(--sans); }
+.admin-brand { font-size: 1.3rem; }
+.admin-login { max-width: 380px; margin: 12vh auto; padding: 2rem; background: #fff; border-radius: 16px; border: 1px solid #e3dfd5; }
+.admin-login h1 { font-size: 2rem; margin: .4rem 0 1.4rem; font-weight: 600; }
+.admin label { display: block; font-weight: 500; margin-bottom: 1rem; font-size: .95rem; }
+.admin input[type=text], .admin input[type=password], .admin input[type=number], .admin input[type=date], .admin input[type=url], .admin select {
+  display: block; width: 100%; margin-top: .35rem; padding: .55rem .7rem; font: 400 .95rem var(--sans);
+  border: 1.5px solid #d8d3c7; border-radius: 8px; background: #fff; color: var(--ink);
+}
+.admin .pill { font: 500 1rem var(--sans); cursor: pointer; background: var(--pill); color: var(--ink); }
+.admin-error { color: #b33a3a; font-weight: 500; }
+.admin-top { display: flex; gap: 1.2rem; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid #e3dfd5; background: #fff; position: sticky; top: 0; z-index: 2; }
+.admin-top a { margin-left: auto; font-size: .9rem; }
+.admin-main { max-width: 980px; margin: 0 auto; padding: 1.5rem 1.5rem 6rem; }
+.card { background: #fff; border: 1px solid #e3dfd5; border-radius: 16px; padding: 1.4rem 1.5rem; margin-bottom: 1.4rem; }
+.card h2 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .3rem; }
+.card > p.help { margin: 0 0 1.2rem; color: #6d685e; font-size: .9rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 1.2rem; }
+.hours { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; }
+.hours label { font-size: .8rem; text-transform: capitalize; }
+.hosts { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.check { display: flex; gap: .5rem; align-items: center; font-weight: 400; }
+.check input { width: 18px; height: 18px; accent-color: var(--note-gold); }
+table.bo { width: 100%; border-collapse: collapse; margin-bottom: .8rem; }
+table.bo td, table.bo th { padding: .3rem .4rem; text-align: left; font-size: .9rem; }
+table.bo input { margin: 0; }
+.link-btn { background: none; border: 0; color: #b33a3a; text-decoration: underline; cursor: pointer; font: inherit; font-size: .85rem; }
+.savebar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e3dfd5; padding: .8rem 1.5rem; display: flex; gap: 1rem; align-items: center; justify-content: center; }
+.savebar .msg { font-weight: 500; }
+.savebar .msg.ok { color: #2f7a3d; }
+.savebar .msg.bad { color: #b33a3a; }
+.status-list { list-style: none; padding: 0; margin: .6rem 0 0; font-size: .92rem; }
+.status-list li { padding: .35rem 0; border-bottom: 1px dashed #e3dfd5; }
+code { background: var(--note); padding: .05em .35em; border-radius: 4px; font-size: .9em; }
+@media (max-width: 760px) { .hosts { grid-template-columns: 1fr; } .hours { grid-template-columns: repeat(2, 1fr); } }

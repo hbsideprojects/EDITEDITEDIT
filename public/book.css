@@ -1,0 +1,65 @@
+/* =========================================================
+   Booking page: two panels (call details | calendar), laid out like the
+   scheduling pages artists know, in EDIT's own colours and fonts.
+   ========================================================= */
+.book-wrap { max-width: 1060px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+.book-paid { font-weight: 500; margin: -1rem 0 1.5rem; }
+.book-card { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; background: #fff; border: 1px solid #e3dfd5; border-radius: 16px; box-shadow: 0 2px 14px rgba(0,0,0,.05); min-height: 560px; }
+.book-card[hidden] { display: none; }
+.book-info { padding: 2rem 1.8rem; border-right: 1px solid #e3dfd5; display: flex; flex-direction: column; }
+.book-eyebrow { color: #6d685e; font-weight: 600; margin: 0 0 .4rem; }
+.book-info h1 { font-size: 2.3rem; margin: 0 0 1.4rem; }
+.book-facts { list-style: none; padding: 0; margin: 0 0 1.4rem; }
+.book-facts li { display: flex; gap: .7rem; align-items: flex-start; font-weight: 600; color: #4b473f; margin-bottom: .9rem; font-size: .95rem; }
+.book-facts li[hidden] { display: none; }
+.book-facts svg, .book-tz svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; margin-top: .05rem; }
+.book-about { line-height: 1.55; margin: 0 0 1rem; }
+.book-current { background: var(--note); border-left: 3px solid var(--note-gold); padding: .7rem .9rem; border-radius: 6px; font-size: .92rem; }
+.book-foot { margin-top: auto; font-size: .85rem; color: #6d685e; padding-top: 2rem; }
+
+.book-pick { padding: 2rem 1.8rem; }
+.book-pick h2, .book-done h2 { font-size: 1.5rem; font-weight: 600; margin: 0 0 1.4rem; font-family: var(--sans); }
+.book-done h2 { font-family: var(--mono); font-weight: 400; font-size: 2.4rem; }
+.book-cal-area { display: grid; grid-template-columns: minmax(280px, 1fr); gap: 1.6rem; }
+.book-cal-area.has-times { grid-template-columns: minmax(280px, 1fr) 200px; }
+.book-month { display: flex; align-items: center; justify-content: center; gap: 1.6rem; font-weight: 600; margin-bottom: 1rem; }
+.book-nav { background: none; border: 0; font-size: 1.6rem; line-height: 1; cursor: pointer; color: var(--ink); padding: .2rem .6rem; border-radius: 999px; }
+.book-nav:hover:not(:disabled) { background: var(--note); }
+.book-nav:disabled { color: #cfcabe; cursor: default; }
+.book-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .35rem; text-align: center; }
+.book-grid .dow { font-size: .75rem; font-weight: 600; color: #6d685e; padding-bottom: .4rem; }
+.book-grid button { aspect-ratio: 1; max-width: 46px; width: 100%; justify-self: center; border-radius: 999px; border: 0; background: none; font: 400 .95rem var(--sans); color: #a7a296; position: relative; cursor: default; }
+.book-grid button.open { background: var(--note-tan); color: var(--ink); font-weight: 600; cursor: pointer; }
+.book-grid button.open:hover { background: var(--yellow); }
+.book-grid button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.book-grid button.today::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.book-tz { display: block; margin-top: 1.6rem; font-weight: 600; font-size: .95rem; }
+.book-tz-select { display: flex; align-items: center; gap: .4rem; margin-top: .4rem; }
+.book-tz select { border: 0; background: none; font: 400 .92rem var(--sans); color: var(--ink); max-width: 100%; cursor: pointer; padding: .2rem 0; }
+.book-day { font-weight: 600; margin: .2rem 0 1rem; }
+.book-slot-list { display: grid; gap: .55rem; max-height: 430px; overflow-y: auto; padding-right: .2rem; }
+.book-slot { display: grid; grid-template-columns: 1fr; gap: .4rem; }
+.book-slot.is-chosen { grid-template-columns: 1fr 1fr; }
+.book-slot button { padding: .75rem .4rem; border-radius: 10px; border: 1.5px solid var(--ink); background: #fff; font: 600 .95rem var(--sans); cursor: pointer; color: var(--ink); }
+.book-slot button:hover { background: var(--yellow); }
+.book-slot.is-chosen .time { background: #6d685e; border-color: #6d685e; color: #fff; }
+.book-slot .confirm { background: var(--ink); color: #fff; }
+.book-slot .confirm:hover { background: #333; }
+.book-slot .confirm:disabled { opacity: .6; cursor: wait; }
+.book-status { margin-top: 1.2rem; font-weight: 500; }
+.book-status.bad { color: #b33a3a; }
+.book-loading { text-align: center; color: #6d685e; }
+.book-done { padding: 2.2rem 1.8rem; }
+.book-when { background: var(--yellow); display: inline-block; padding: .6rem 1rem; border-radius: 8px; font-weight: 600; }
+
+@media (max-width: 860px) {
+  .book-wrap { padding: 2rem 1rem 3rem; }
+  .book-card { grid-template-columns: minmax(0, 1fr); }
+  .book-info, .book-pick, .book-done { padding: 1.5rem 1.2rem; }
+  .book-cal-area, .book-cal-area.has-times { grid-template-columns: minmax(0, 1fr); }
+  .book-grid { gap: .2rem; }
+  .book-slot.is-chosen { grid-column: 1 / -1; }
+  .book-info { border-right: 0; border-bottom: 1px solid #e3dfd5; }
+  .book-foot { padding-top: 1rem; }
+  .book-slot-list { max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
