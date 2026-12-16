@@ -330,10 +330,10 @@ async function sendArtistConfirmation(env, orderKey) {
 <p><b>Got it. Over to us now.</b></p>
 <p>Thank you for ordering ${esc(o.pkg)} (£${o.amount}). Your payment went through and we have your answers and files.</p>
 <p>${esc(next)}</p>
-<p style="margin:28px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Schedule your 30-minute call</a></p>
+${o.plan === 'audit' ? '' : `<p style="margin:28px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Schedule your 30-minute call</a></p>`}
 <p>Any questions, just reply to this email.</p>
 <p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
-  const textBody = `Hi ${first},\n\nGot it. Over to us now.\n\nThank you for ordering ${o.pkg} (£${o.amount}). Your payment went through and we have your answers and files.\n\n${next}\n\nSchedule your 30-minute call: email words@editeditedit.com\n\nAny questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
+  const textBody = `Hi ${first},\n\nGot it. Over to us now.\n\nThank you for ordering ${o.pkg} (£${o.amount}). Your payment went through and we have your answers and files.\n\n${next}${o.plan === 'audit' ? '' : '\n\nSchedule your 30-minute call: email words@editeditedit.com'}\n\nAny questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
   await resend(env, 'POST', '/emails', {
     from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [o.email], reply_to: 'words@editeditedit.com',
     subject: 'Got it. Over to us now.', html, text: textBody,
@@ -355,10 +355,15 @@ async function sendOrderAlert(env, orderKey) {
   const o = await metaObj.json();
   const to = String(env.ORDER_ALERT_TO).split(',').map(x => x.trim()).filter(Boolean);
 
-  // Decided 16 Dec (Hugo): the 10 days start from the booked call, not the order.
-  // The call isn't booked yet when this email goes out, so no date yet.
+  // Decided 16 Dec (Hugo): the Edit and the Double count 10 days from the
+  // (first) call, which isn't booked yet. The Audit has no call before the work
+  // (its call presents the report), so its 10 days count from the order.
+  const fromOrder = o.plan === 'audit';
+  const dueText = fromOrder
+    ? new Date(Date.now() + 10 * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' })
+    : null;
   const rows = [
-    ['Deliver by', '10 days after the call (call not booked yet)'],
+    ['Deliver by', dueText ? `${dueText} (10 days from the order)` : '10 days after the call (call not booked yet)'],
     ['Package', `${o.pkg} · £${o.amount}`],
     ['Name', o.name],
     ['Email', o.email],
@@ -372,7 +377,7 @@ async function sendOrderAlert(env, orderKey) {
   ].filter(([, v]) => v);
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
 <p><b>New paid order: ${esc(o.pkg)} for ${esc(o.name)}</b></p>
-<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px"><b>Deliver within 10 days of the call</b> (call not booked yet)</p>
+<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px">${dueText ? `<b>Deliver report by ${esc(dueText)}</b> (10 days from the order)` : '<b>Deliver within 10 days of the call</b> (call not booked yet)'}</p>
 <table cellpadding="4" style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>
 <p>${o.filesUrl ? `<a href="${o.filesUrl}">Open the order files</a> (${o.files} files, link works for 60 days, safe to forward to a writer)` : 'No files uploaded.'}</p>
 <p><a href="${o.notion}">Open the order in Notion</a></p>
