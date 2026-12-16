@@ -83,6 +83,10 @@
             <legend>Where have you exhibited? (galleries, fairs, platforms)</legend>
             <input type="text" name="exhibited_1"><input type="text" name="exhibited_2"><input type="text" name="exhibited_3"><input type="text" name="exhibited_4"><input type="text" name="exhibited_5">
           </fieldset>
+        </div>
+
+        <!-- Edit only. The Double asks this inside "Who do you want to reach" below, so it isn't asked twice. -->
+        <div data-for="edit">
           <label class="q">What's the statement for? (open call, website, gallery, funding) Any deadline?
             <textarea name="statement_purpose" rows="3"></textarea>
           </label>
@@ -97,13 +101,18 @@
             <textarea name="social_links" rows="3" placeholder="instagram.com/yourname" required></textarea>
           </label>
           <fieldset class="q" data-min-checked="1">
-            <legend>Who should your website reach? <b>*</b></legend>
+            <legend><span data-for="audit">Who should your website reach?</span><span data-for="double">Who do you want to reach, and is there a deadline?</span> <b>*</b></legend>
             <label class="tick"><input type="checkbox" name="audience" value="Collectors"> Collectors</label>
             <label class="tick"><input type="checkbox" name="audience" value="Galleries and curators"> Galleries and curators</label>
             <label class="tick"><input type="checkbox" name="audience" value="Commissions"> Commissions</label>
             <label class="tick"><input type="checkbox" name="audience" value="Teaching and workshops"> Teaching and workshops</label>
             <label class="tick"><input type="checkbox" name="audience" value="Open calls and residencies"> Open calls and residencies</label>
             <label class="tick"><input type="checkbox" name="audience" value="Other"> Other</label>
+            <div data-for="double">
+              <label class="q">Deadline, or what it's for (open call, gallery, funding)
+                <input type="text" name="statement_purpose" placeholder="e.g. open call, 15 March">
+              </label>
+            </div>
           </fieldset>
         </div>
 
