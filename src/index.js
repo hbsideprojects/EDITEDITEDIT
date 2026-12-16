@@ -363,7 +363,6 @@ async function sendOrderAlert(env, orderKey) {
     ? new Date(Date.now() + 10 * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' })
     : null;
   const rows = [
-    ['Deliver by', dueText ? `${dueText} (10 days from the order)` : '10 days after the call (call not booked yet)'],
     ['Package', `${o.pkg} · £${o.amount}`],
     ['Name', o.name],
     ['Email', o.email],
@@ -379,7 +378,7 @@ async function sendOrderAlert(env, orderKey) {
 <p><b>New paid order: ${esc(o.pkg)} for ${esc(o.name)}</b></p>
 <p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px">${dueText ? `<b>Deliver report by ${esc(dueText)}</b> (10 days from the order)` : '<b>Deliver within 10 days of the call</b> (call not booked yet)'}</p>
 <table cellpadding="4" style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>
-<p>${o.filesUrl ? `<a href="${o.filesUrl}">Open the order files</a> (${o.files} files, link works for 60 days, safe to forward to a writer)` : 'No files uploaded.'}</p>
+<p>${o.filesUrl ? `<a href="${o.filesUrl}">Open the order files</a> (${o.files} file${o.files === 1 ? '' : 's'}, link works for 60 days, safe to forward to a writer)` : 'No files uploaded.'}</p>
 <p><a href="${o.notion}">Open the order in Notion</a></p>
 <p style="color:#666;font-size:13px">Reply to this email to write to the artist.</p></div>`;
   const textBody = `New paid order: ${o.pkg} for ${o.name}\n\n` + rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
