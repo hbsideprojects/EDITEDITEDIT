@@ -311,7 +311,7 @@ function timingSafeEqual(a, b) {
 // ---------- "Got it" email to the artist ----------
 const WHAT_NEXT = {
   edit: 'Your writer will read everything you sent. Next, we\'ll book a 30-minute video call with you, then your new statement arrives within 10 days.',
-  audit: 'We\'ll go through your website and online presence. Next, we\'ll book a 30-minute video call with you, then your audit report arrives within 10 days.',
+  audit: 'We\'ll go through your website and online presence. Your audit report arrives within 10 days, and then we\'ll go through it with you on a 30-minute video call.',
   double: 'Your writer will read everything you sent, and we\'ll go through your website and online presence. Next, we\'ll book one 30-minute video call with you, then your new statement and audit report arrive within 10 days.',
 };
 
