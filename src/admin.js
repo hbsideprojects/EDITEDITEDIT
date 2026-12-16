@@ -8,7 +8,7 @@ import { DEFAULTS, getSettings, slotsFor } from './calls.js';
 import { saveSettings } from './booking/settings.js';
 import { googleSource } from './booking/google.js';
 import { json, esc } from './index.js';
-import { listClients, moveClient, previewDelivery, deliverClient, STAGES, LABELS } from './clients.js';
+import { listClients, moveClient, previewDelivery, deliverClient, inviteClient, STAGES, LABELS } from './clients.js';
 
 const COOKIE = 'edit_admin';
 const DAYS = 7;
@@ -59,6 +59,10 @@ export async function handleAdmin(request, url, env) {
   }
   if (path === '/admin/api/clients/preview' && request.method === 'GET') {
     return previewDelivery(env, url).catch(err => json({ error: err.message }, 502));
+  }
+  if (path === '/admin/api/clients/invite' && request.method === 'POST') {
+    let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+    return inviteClient(env, body, url.origin).catch(err => json({ error: 'The email could not be sent: ' + err.message }, 502));
   }
   if (path === '/admin/api/clients/deliver' && request.method === 'POST') {
     return deliverClient(env, request, url).catch(err => json({ error: err.message }, 502));

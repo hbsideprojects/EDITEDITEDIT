@@ -134,7 +134,7 @@
     $('call-title').textContent = `${data.callMinutes}-minute call`;
     $('len').textContent = `${data.callMinutes} min`;
     $('about').textContent = data.results
-      ? `Hi ${data.first}. A ${data.callMinutes}-minute video call with the EDIT team, to go through your website audit report together.`
+      ? `Hi ${data.first}. A ${data.callMinutes}-minute video call with the EDIT team, to go through your ${data.plan === 'double' ? 'new statement and audit report' : 'website audit report'} together.`
       : `Hi ${data.first}. A ${data.callMinutes}-minute video call with ${data.who}, to talk through your work and what you want from it.` +
         ` Your ${data.plan === 'double' ? 'statement and audit report arrive' : 'new statement arrives'} within ${data.deliverDays} days of the call.`;
     $('tz-row').hidden = false; $('tz-name').textContent = tz.replace(/_/g, ' ');

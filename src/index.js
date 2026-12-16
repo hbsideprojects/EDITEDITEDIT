@@ -456,7 +456,7 @@ export async function cleanUpUnpaid(env, now = new Date()) {
         const toDelete = listed.objects.map(o => o.key);
         const meta = await env.UPLOADS.get(`meta/${key}.json`).then(x => x && x.json()).catch(() => null);
         if (meta && meta.bookToken) toDelete.push(`book/${meta.bookToken}.json`);
-        toDelete.push(`meta/${key}.json`, `meta/${key}.sent`, `meta/${key}.artist-sent`, `meta/${key}.paid`, `meta/${key}.booking.json`);
+        toDelete.push(`meta/${key}.json`, `meta/${key}.sent`, `meta/${key}.artist-sent`, `meta/${key}.paid`, `meta/${key}.booking.json`, `meta/${key}.booking-report.json`, `meta/${key}.callinvite`, `meta/${key}.delivered`);
         const link = row.properties['Order files']?.url || '';
         const code = link.split('/files/')[1];
         if (code && /^[0-9a-f]{48}$/.test(code)) toDelete.push(`links/${code}.json`);
