@@ -207,17 +207,24 @@
   });
 
   // Stripe embedded checkout: the card form appears inside our page.
+  // After paying, Stripe sends the visitor to /thanks.
+  let checkout = null;
   async function showPayment(data) {
     if (!window.Stripe) {
       await new Promise((ok, fail) => {
         const s = document.createElement('script');
-        s.src = 'https://js.stripe.com/v3/';
-        s.onload = ok; s.onerror = fail;
+        s.src = 'https://js.stripe.com/endive/stripe.js';
+        s.onload = ok; s.onerror = () => fail(new Error('The payment form could not load.'));
         document.head.appendChild(s);
       });
     }
     const stripe = window.Stripe(data.publishableKey);
-    const checkout = await stripe.initEmbeddedCheckout({ clientSecret: data.clientSecret });
+    if (checkout) checkout.destroy();
+    const make = stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout;
+    checkout = await make.call(stripe, { fetchClientSecret: async () => data.clientSecret });
     checkout.mount('#checkout');
+    // The form is sent: hide the Back button so the order isn't sent twice.
+    const back = steps[3].querySelector('.prev');
+    if (back) back.hidden = true;
   }
 })();

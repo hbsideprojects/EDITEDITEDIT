@@ -17,3 +17,10 @@ Every change pushed to the `main` branch on GitHub goes live automatically on Cl
 - Test address: the `edit` Worker on workers.dev (see Cloudflare dashboard).
 - Live domain editeditedit.com: not switched yet (still on Canva).
 - The page has a `noindex` tag so Google ignores the test version. Remove it at launch.
+
+## Orders and payments
+
+- `/api/order` saves uploaded files to the private R2 bucket `edit-uploads` (folder `orders/<date-id>/`), adds a row to the Notion Submissions database ("Awaiting payment"), and opens Stripe's embedded payment form.
+- After paying, Stripe sends the visitor to `/thanks`, which marks the Notion row "Paid".
+- `/api/health` shows which accounts are connected (true/false only, never the keys).
+- Secrets (`STRIPE_SECRET_KEY`, `NOTION_TOKEN`) are set in Cloudflare: Worker "edit" > Settings > Variables and secrets (the runtime section, not the Build section).

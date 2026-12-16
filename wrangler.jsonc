@@ -14,5 +14,18 @@
     "run_worker_first": ["/api/*"],
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
-  }
+  },
+  // Private storage for the files people upload with their order (CV, images).
+  "r2_buckets": [
+    { "binding": "UPLOADS", "bucket_name": "edit-uploads" }
+  ],
+  // Public settings. The Stripe publishable key is safe to show (it is sent to
+  // every visitor's browser anyway). It is the SANDBOX key: swap it for the live
+  // pk_live_ key at launch. The secret keys (STRIPE_SECRET_KEY, NOTION_TOKEN)
+  // live in the Cloudflare dashboard, never in this file.
+  "vars": {
+    "STRIPE_PUBLISHABLE_KEY": "pk_test_51Ujpjd3d0QBdMwZ7BVILoW7VLj6lTls3jgUnR0WYRRntzVDkl7CPKnCJpFmnZONNUwQ612WjuwUNzauLaH2j9Sj000X5CAkdAW"
+  },
+  // Lets you read the Worker's logs in the Cloudflare dashboard (Observability tab).
+  "observability": { "enabled": true }
 }
