@@ -355,9 +355,10 @@ async function sendOrderAlert(env, orderKey) {
   const o = await metaObj.json();
   const to = String(env.ORDER_ALERT_TO).split(',').map(x => x.trim()).filter(Boolean);
 
-  const due = new Date(Date.now() + 10 * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' });
+  // Decided 16 Dec (Hugo): the 10 days start from the booked call, not the order.
+  // The call isn't booked yet when this email goes out, so no date yet.
   const rows = [
-    ['Deliver by', `${due} (10 days from today's order)`],
+    ['Deliver by', '10 days after the call (call not booked yet)'],
     ['Package', `${o.pkg} · £${o.amount}`],
     ['Name', o.name],
     ['Email', o.email],
@@ -371,7 +372,7 @@ async function sendOrderAlert(env, orderKey) {
   ].filter(([, v]) => v);
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
 <p><b>New paid order: ${esc(o.pkg)} for ${esc(o.name)}</b></p>
-<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px"><b>Deliver by ${esc(due)}</b> (10 days)</p>
+<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px"><b>Deliver within 10 days of the call</b> (call not booked yet)</p>
 <table cellpadding="4" style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>
 <p>${o.filesUrl ? `<a href="${o.filesUrl}">Open the order files</a> (${o.files} files, link works for 60 days, safe to forward to a writer)` : 'No files uploaded.'}</p>
 <p><a href="${o.notion}">Open the order in Notion</a></p>
