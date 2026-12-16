@@ -1,0 +1,175 @@
+// =========================================================
+// Clients board in the admin dashboard: every paid order with a progress
+// bar, buttons to move it along, and the "Delivered" step that emails the
+// finished statement / audit report to the artist.
+// The Notion Submissions database stays the record: the dashboard reads
+// and writes its Status column.
+// =========================================================
+import { notion, resend, esc, json } from './index.js';
+import { createBookingToken, getSettings } from './calls.js';
+
+const NOTION_SUBMISSIONS = '42f35c1c-8500-81a8-b613-000b2cbfbe12';
+
+// The stages each package goes through (Notion Status names), in order.
+export const STAGES = {
+  edit:   ['Paid', 'Call booked', 'With writer', 'Second check', 'Delivered'],
+  double: ['Paid', 'Call booked', 'With writer', 'Second check', 'Delivered'],
+  audit:  ['Paid', 'With writer', 'Second check', 'Delivered'],
+};
+// What the dashboard calls them (Notion keeps its own names).
+export const LABELS = {
+  edit:   { 'With writer': 'Writing' },
+  double: { 'With writer': 'Writing + auditing' },
+  audit:  { 'With writer': 'Auditing' },
+};
+const PLAN_OF = { Edit: 'edit', Audit: 'audit', Double: 'double' };
+const MAX_FILES = 5, MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED = /\.(pdf|docx?|txt|rtf|pages|odt)$/i;
+
+// ---------- Reading the clients ----------
+function readRow(p) {
+  const pr = p.properties || {};
+  const txt = x => (x && (x.rich_text || x.title) || []).map(t => t.plain_text).join('');
+  const plan = PLAN_OF[pr.Package?.select?.name] || 'edit';
+  const files = txt(pr.Files);
+  const m = files.match(/orders\/([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8})\//);
+  return {
+    id: p.id, plan, name: txt(pr.Name), email: pr.Email?.email || '',
+    status: pr.Status?.select?.name || '', ordered: p.created_time,
+    call: pr['Call time']?.date?.start || null, deliverBy: pr['Deliver by']?.date?.start || null,
+    deliveredOn: pr['Delivered on']?.date?.start || null,
+    filesUrl: pr['Order files']?.url || null, notion: p.url, order: m ? m[1] : null,
+  };
+}
+
+export async function listClients(env) {
+  const statuses = ['Paid', 'Call booked', 'With writer', 'Second check', 'Delivered'];
+  const res = await notion(env, 'POST', `/v1/data_sources/${NOTION_SUBMISSIONS}/query`, {
+    filter: { or: statuses.map(s => ({ property: 'Status', select: { equals: s } })) },
+    sorts: [{ timestamp: 'created_time', direction: 'descending' }],
+    page_size: 100,
+  });
+  return (res.results || []).map(readRow);
+}
+
+async function getClient(env, pageId) {
+  if (!/^[0-9a-f-]{32,36}$/i.test(pageId || '')) return null;
+  return readRow(await notion(env, 'GET', `/v1/pages/${pageId}`));
+}
+
+// ---------- Moving a client between stages (no email) ----------
+export async function moveClient(env, body) {
+  const c = await getClient(env, body.pageId);
+  if (!c) return json({ error: 'Client not found.' }, 404);
+  const stages = STAGES[c.plan];
+  if (!stages.includes(body.to)) return json({ error: 'Unknown stage.' }, 400);
+  if (body.to === 'Delivered') return json({ error: 'Use "Deliver" to send the work and mark it delivered.' }, 400);
+  await notion(env, 'PATCH', `/v1/pages/${c.id}`, { properties: { Status: { select: { name: body.to } } } });
+  return json({ ok: true, status: body.to });
+}
+
+// ---------- The "it's ready" email ----------
+const READY = {
+  edit:   { subject: 'Your new artist statement is ready', what: 'Your new artist statement is attached.' },
+  audit:  { subject: 'Your website audit report is ready', what: 'Your website audit report is attached.' },
+  double: { subject: 'Your statement and audit report are ready', what: 'Your new artist statement and your website audit report are attached.' },
+};
+
+export async function readyEmail(env, c, note, origin) {
+  const s = await getSettings(env);
+  const first = String(c.name || '').trim().split(/\s+/)[0] || 'there';
+  const r = READY[c.plan];
+  // The Audit's call is booked now, to go through the report.
+  let bookUrl = null;
+  if (c.plan === 'audit') bookUrl = await bookingLinkFor(env, c, origin);
+  const btn = bookUrl ? `<p>Next, let's go through it together. Pick a time for a ${s.callMinutes}-minute video call with the team:</p>
+<p style="margin:24px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Book your ${s.callMinutes}-minute call</a></p>` : '';
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
+<p>Hi ${esc(first)},</p>
+<p><b>${esc(r.subject)}.</b></p>
+<p>${esc(r.what)}</p>
+${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : ''}
+${btn}
+<p>Any questions, just reply to this email.</p>
+<p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
+  const text = `Hi ${first},\n\n${r.subject}.\n\n${r.what}\n\n${note ? note + '\n\n' : ''}${bookUrl ? `Book your ${s.callMinutes}-minute call to go through it: ${bookUrl}\n\n` : ''}Any questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
+  return { to: c.email, subject: r.subject, html, text, bookUrl };
+}
+
+async function bookingLinkFor(env, c, origin) {
+  if (!c.order || !env.UPLOADS) return null;
+  const metaObj = await env.UPLOADS.get(`meta/${c.order}.json`);
+  const meta = metaObj ? await metaObj.json() : null;
+  if (meta && meta.bookUrl) return meta.bookUrl;
+  // Older orders: make a link now.
+  const token = await createBookingToken(env, c.order);
+  const bookUrl = `${origin}/book?t=${token}`;
+  const merged = { ...(meta || { name: c.name, email: c.email, plan: c.plan, pkg: 'The ' + c.plan[0].toUpperCase() + c.plan.slice(1), notion: c.notion, filesUrl: c.filesUrl }), bookToken: token, bookUrl };
+  await env.UPLOADS.put(`meta/${c.order}.json`, JSON.stringify(merged), { httpMetadata: { contentType: 'application/json' } });
+  if (!(await env.UPLOADS.head(`meta/${c.order}.paid`))) await env.UPLOADS.put(`meta/${c.order}.paid`, 'from admin');
+  return bookUrl;
+}
+
+// GET /admin/api/clients/preview?pageId=…  → the email as the artist will see it
+export async function previewDelivery(env, url) {
+  const c = await getClient(env, url.searchParams.get('pageId'));
+  if (!c) return json({ error: 'Client not found.' }, 404);
+  const e = await readyEmail(env, c, url.searchParams.get('note') || '', url.origin);
+  return json({ to: e.to, subject: e.subject, html: e.html });
+}
+
+// POST /admin/api/clients/deliver (form: pageId, note, files) → sends + marks Delivered
+export async function deliverClient(env, request, url) {
+  if (!env.RESEND_API_KEY) return json({ error: 'Email is not set up (RESEND_API_KEY).' }, 503);
+  const form = await request.formData().catch(() => null);
+  if (!form) return json({ error: 'Bad request.' }, 400);
+  const c = await getClient(env, String(form.get('pageId') || ''));
+  if (!c) return json({ error: 'Client not found.' }, 404);
+  if (!c.email) return json({ error: 'This client has no email address in Notion.' }, 400);
+
+  const files = form.getAll('files').filter(f => typeof f !== 'string' && f.size);
+  if (!files.length) return json({ error: 'Attach the finished statement or report.' }, 400);
+  if (files.length > MAX_FILES) return json({ error: `At most ${MAX_FILES} files.` }, 400);
+  for (const f of files) {
+    if (!ALLOWED.test(f.name)) return json({ error: `${f.name}: send PDF, Word, Pages or text files.` }, 400);
+    if (f.size > MAX_BYTES) return json({ error: `${f.name} is over 10 MB.` }, 400);
+  }
+
+  const attachments = [];
+  for (const f of files) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (c.order && env.UPLOADS) {
+      await env.UPLOADS.put(`orders/${c.order}/delivered/${safe(f.name)}`, bytes, { httpMetadata: { contentType: f.type || 'application/octet-stream' } });
+    }
+    attachments.push({ filename: f.name, content: b64(bytes) });
+  }
+
+  const note = String(form.get('note') || '').trim().slice(0, 3000);
+  const e = await readyEmail(env, c, note, url.origin);
+  try {
+    await resend(env, 'POST', '/emails', {
+      from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [e.to], reply_to: 'words@editeditedit.com',
+      bcc: env.ORDER_ALERT_TO ? String(env.ORDER_ALERT_TO).split(',').map(x => x.trim()).filter(Boolean) : undefined,
+      subject: e.subject, html: e.html, text: e.text, attachments,
+    }, `delivered-${c.id}-${Date.now()}`);
+  } catch (err) {
+    console.error('Delivery email failed', err);
+    return json({ error: 'The email could not be sent: ' + err.message }, 502);
+  }
+
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  await notion(env, 'PATCH', `/v1/pages/${c.id}`, {
+    properties: { Status: { select: { name: 'Delivered' } }, 'Delivered on': { date: { start: today } } },
+  });
+  if (c.order && env.UPLOADS) await env.UPLOADS.put(`meta/${c.order}.delivered`, new Date().toISOString());
+  return json({ ok: true, status: 'Delivered', deliveredOn: today, sentTo: e.to });
+}
+
+function safe(n) {
+  return String(n || 'file').normalize('NFKD').replace(/[^\w.\-]+/g, '-').replace(/-+/g, '-').slice(-100) || 'file';
+}
+function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}

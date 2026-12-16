@@ -8,6 +8,7 @@ import { DEFAULTS, getSettings, slotsFor } from './calls.js';
 import { saveSettings } from './booking/settings.js';
 import { googleSource } from './booking/google.js';
 import { json, esc } from './index.js';
+import { listClients, moveClient, previewDelivery, deliverClient, STAGES, LABELS } from './clients.js';
 
 const COOKIE = 'edit_admin';
 const DAYS = 7;
@@ -45,6 +46,23 @@ export async function handleAdmin(request, url, env) {
     return json({ ok: true, settings: r.value });
   }
   if (path === '/admin/api/check' && request.method === 'GET') return check(env);
+
+  // Clients board
+  if (path === '/admin/api/clients' && request.method === 'GET') {
+    if (!env.NOTION_TOKEN) return json({ error: 'Notion is not connected.' }, 503);
+    try { return json({ clients: await listClients(env), stages: STAGES, labels: LABELS }); }
+    catch (err) { console.error(err); return json({ error: 'Could not read Notion: ' + err.message }, 502); }
+  }
+  if (path === '/admin/api/clients/move' && request.method === 'POST') {
+    let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+    return moveClient(env, body).catch(err => json({ error: err.message }, 502));
+  }
+  if (path === '/admin/api/clients/preview' && request.method === 'GET') {
+    return previewDelivery(env, url).catch(err => json({ error: err.message }, 502));
+  }
+  if (path === '/admin/api/clients/deliver' && request.method === 'POST') {
+    return deliverClient(env, request, url).catch(err => json({ error: err.message }, 502));
+  }
   return json({ error: 'Not found' }, 404);
 }
 
@@ -136,7 +154,7 @@ function dashboard() {
   return new Response(`${head('Dashboard')}<body class="admin">
 <header class="admin-top"><span class="mono admin-brand">EDIT_EDIT_EDIT</span><span>Admin</span><a href="/admin/logout">Log out</a></header>
 <main id="app" class="admin-main"><p>Loading…</p></main>
-<script src="/admin-assets/admin.js" defer></script></body></html>`, { headers: htmlHeaders() });
+<script src="/admin-assets/admin.js" defer></script><script src="/admin-assets/clients.js" defer></script></body></html>`, { headers: htmlHeaders() });
 }
 
 function page(title, body, status) {

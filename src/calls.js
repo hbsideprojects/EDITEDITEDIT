@@ -127,26 +127,32 @@ async function orderFromToken(env, t) {
   const o = await meta.json();
   const paid = !!(await env.UPLOADS.head(`meta/${order}.paid`) || await env.UPLOADS.head(`meta/${order}.sent`));
   const b = await env.UPLOADS.get(`meta/${order}.booking.json`);
-  return { order, o, paid, booking: b ? await b.json() : null };
+  const delivered = !!(await env.UPLOADS.head(`meta/${order}.delivered`));
+  return { order, o, paid, delivered, booking: b ? await b.json() : null };
 }
 
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || 'there';
+
+// The Audit's only call presents the finished report, so it can be booked
+// once the report has been delivered (from the admin dashboard).
+const canBook = (s, plan, delivered) => s.bookable.includes(plan) || (plan === 'audit' && delivered);
 
 // GET /api/booking?t=…  → what the booking page needs
 export async function handleBookingInfo(url, env) {
   const found = await orderFromToken(env, url.searchParams.get('t'));
   if (!found) return json({ error: 'This booking link is not valid. Please email words@editeditedit.com.' }, 404);
-  const { o, paid, booking } = found;
+  const { o, paid, booking, delivered } = found;
   if (!paid) return json({ error: 'We have not received the payment for this order yet. If you have just paid, wait a minute and reload.' }, 409);
   const s = await getSettings(env);
   const base = {
     first: firstName(o.name), plan: o.plan, pkg: PKG[o.plan] || o.pkg,
     callMinutes: s.callMinutes, deliverDays: s.deliverDays, noticeHours: s.noticeHours,
     who: WHO[o.plan] || 'the EDIT team',
+    results: o.plan === 'audit',
     booking: booking ? { start: booking.start, end: booking.end, link: booking.link } : null,
   };
-  if (!s.bookable.includes(o.plan)) {
-    return json({ ...base, notBookable: true, message: 'The Audit call is arranged once your report is ready. We will email you to book it.' });
+  if (!canBook(s, o.plan, delivered)) {
+    return json({ ...base, notBookable: true, message: 'The Audit call is booked once your report is ready. We will email you a link to book it.' });
   }
   base.canChange = !booking || new Date(booking.start).getTime() - Date.now() > s.noticeHours * 3600e3;
   let r;
@@ -162,13 +168,14 @@ export async function handleBook(request, env) {
   try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const found = await orderFromToken(env, body.t);
   if (!found) return json({ error: 'This booking link is not valid.' }, 404);
-  const { order, o, paid, booking: old } = found;
+  const { order, o, paid, delivered, booking: old } = found;
   if (!paid) return json({ error: 'Payment not received yet.' }, 409);
 
   const r = await slotsFor(env, o.plan).catch(err => ({ ready: false, reason: err.message }));
   if (!r.ready) { console.error('Booking not ready:', r.reason); return json({ error: 'Booking is not open yet. Please email words@editeditedit.com and we will find a time.' }, 503); }
   const { settings: s, hosts, google: g } = r;
-  if (!s.bookable.includes(o.plan)) return json({ error: 'This package is booked by email.' }, 400);
+  if (!canBook(s, o.plan, delivered)) return json({ error: 'This call is booked once your report is ready.' }, 400);
+  const results = o.plan === 'audit'; // a call to present the finished report: no deadline after it
   if (old && new Date(old.start).getTime() - Date.now() <= s.noticeHours * 3600e3) {
     return json({ error: `Your call is less than ${s.noticeHours} hours away, so it can't be moved here. Please email words@editeditedit.com.` }, 409);
   }
@@ -211,7 +218,7 @@ export async function handleBook(request, env) {
 
   // 3. Save the booking. Deliver-by = call date (UK) + 10 days (decided 16 Dec).
   const callDate = wallClock(start, 'Europe/London').date;
-  const deliverBy = addDays(callDate, s.deliverDays);
+  const deliverBy = results ? null : addDays(callDate, s.deliverDays);
   const booking = {
     start: start.toISOString(), end: end.toISOString(), link, events, deliverBy, deliverDays: s.deliverDays, callMinutes: s.callMinutes, noticeHours: s.noticeHours,
     tz: validTz(body.tz) ? body.tz : null,
@@ -226,10 +233,10 @@ export async function handleBook(request, env) {
   if (pageId && env.NOTION_TOKEN) {
     const props = {
       'Call time': { date: { start: booking.start, end: booking.end } },
-      'Deliver by': { date: { start: deliverBy } },
     };
+    if (deliverBy) props['Deliver by'] = { date: { start: deliverBy } };
     if (link) props['Call link'] = { url: link };
-    if (!old) props.Status = { select: { name: 'Call booked' } };
+    if (!old && !results) props.Status = { select: { name: 'Call booked' } };
     await notion(env, 'PATCH', `/v1/pages/${pageId}`, { properties: props }).catch(err => console.error('Notion booking update failed', err));
   }
 
@@ -246,7 +253,7 @@ async function sendBookingEmails(env, order, o, b, moved) {
   const ev = {
     uid: `call-${order}@editeditedit.com`, sequence: b.sequence, start: b.start, end: b.end,
     summary: `EDIT EDIT EDIT call (${PKG[o.plan]})`,
-    description: `Your ${b.callMinutes || 30}-minute video call about ${PKG[o.plan]}.` + (b.link ? `\nJoin: ${b.link}` : '\nWe will email the video link before the call.') + '\nQuestions: words@editeditedit.com',
+    description: `Your ${b.callMinutes || 30}-minute video call about ${PKG[o.plan]}${b.deliverBy ? '' : ', going through your report'}.` + (b.link ? `\nJoin: ${b.link}` : '\nWe will email the video link before the call.') + '\nQuestions: words@editeditedit.com',
     location: b.link || 'Video call (link to follow)',
     organizer: { name: 'EDIT EDIT EDIT', email: 'words@editeditedit.com' },
     attendees: [{ name: o.name, email: o.email }],
@@ -257,7 +264,7 @@ async function sendBookingEmails(env, order, o, b, moved) {
   // Times shown in the artist's own time zone (if we know it) and UK time.
   const tz = b.tz || 'Europe/London';
   const when = new Date(b.start).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz, timeZoneName: 'short' });
-  const due = new Date(b.deliverBy + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const due = b.deliverBy && new Date(b.deliverBy + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const manage = o.bookUrl ? `<p style="font-size:13px;color:#666">Need a different time? <a href="${o.bookUrl}" style="color:#111">Change it here</a> up to ${NOTICE_TEXT(b)} before the call.</p>` : '';
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
 <p>Hi ${esc(firstName(o.name))},</p>
@@ -265,7 +272,7 @@ async function sendBookingEmails(env, order, o, b, moved) {
 <p style="background:#fbe86b;padding:10px 14px;border-radius:8px;display:inline-block"><b>${esc(when)}</b><br>${b.callMinutes || 30}-minute video call</p>
 <p>${b.link ? `Join here: <a href="${b.link}" style="color:#111">${esc(b.link)}</a>` : 'We will email you the video link before the call.'}</p>
 <p>The invite is attached: open it to add the call to your calendar, or <a href="${googleAddLink(ev)}" style="color:#111">add it to Google Calendar</a>.</p>
-<p>${o.plan === 'double' ? 'Your new statement and audit report' : 'Your new statement'} will arrive by <b>${esc(due)}</b>, within ${b.deliverDays || 10} days of the call.</p>
+${due ? `<p>${o.plan === 'double' ? 'Your new statement and audit report' : 'Your new statement'} will arrive by <b>${esc(due)}</b>, within ${b.deliverDays || 10} days of the call.</p>` : '<p>We will go through your audit report together on the call.</p>'}
 ${manage}
 <p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
   await resend(env, 'POST', '/emails', {
@@ -281,7 +288,7 @@ ${manage}
     const team = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">
 <p><b>${moved ? 'Call moved' : 'Call booked'}: ${esc(PKG[o.plan])} with ${esc(o.name)}</b></p>
 <p>${esc(uk)} (${esc(ny)})<br>${b.link ? `<a href="${b.link}">${esc(b.link)}</a>` : 'No video link set: add one in the admin dashboard, or send it to the artist.'}</p>
-<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px"><b>Deliver by ${esc(due)}</b> (${b.deliverDays || 10} days from the call)</p>
+${due ? `<p style="background:#fbe98a;padding:8px 12px;display:inline-block;border-radius:6px"><b>Deliver by ${esc(due)}</b> (${b.deliverDays || 10} days from the call)</p>` : '<p>Audit results call (report already delivered).</p>'}
 <p>${o.filesUrl ? `<a href="${o.filesUrl}">Order files</a> · ` : ''}<a href="${o.notion}">Notion</a></p></div>`;
     await resend(env, 'POST', '/emails', {
       from: 'EDIT EDIT EDIT <orders@editeditedit.com>', to, reply_to: o.email,

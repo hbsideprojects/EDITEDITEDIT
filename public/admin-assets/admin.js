@@ -1,6 +1,14 @@
 // Admin dashboard: loads the booking settings, lets Hugo change them, saves them.
 (function () {
-  const app = document.getElementById('app');
+  const root = document.getElementById('app');
+  root.innerHTML = `<nav class="tabs"><button type="button" data-tab="clients" aria-pressed="true">Clients</button><button type="button" data-tab="settings" aria-pressed="false">Call settings</button></nav>
+    <div id="clients-view"><p>Loading clients…</p></div><div id="settings-view" hidden></div>`;
+  const app = document.getElementById('settings-view');
+  root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    root.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    document.getElementById('clients-view').hidden = b.dataset.tab !== 'clients';
+    app.hidden = b.dataset.tab !== 'settings';
+  });
   const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const PLANS = { edit: 'the Edit', audit: 'the Audit', double: 'the Double' };
   let S = null, robot = null;
@@ -116,4 +124,5 @@
   }
 
   load();
+  window.EDIT_ADMIN = { h };
 })();
