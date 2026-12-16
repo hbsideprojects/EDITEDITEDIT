@@ -24,6 +24,8 @@
   // pk_live_ key at launch. The secret keys (STRIPE_SECRET_KEY, NOTION_TOKEN)
   // live in the Cloudflare dashboard, never in this file.
   "vars": {
+    // Turnstile spam check, public site key (the secret is TURNSTILE_SECRET in Cloudflare).
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGzEO4ecbMLblDKr",
     "STRIPE_PUBLISHABLE_KEY": "pk_test_51Ujpjd3d0QBdMwZ7BVILoW7VLj6lTls3jgUnR0WYRRntzVDkl7CPKnCJpFmnZONNUwQ612WjuwUNzauLaH2j9Sj000X5CAkdAW"
   },
   // Lets you read the Worker's logs in the Cloudflare dashboard (Observability tab).
