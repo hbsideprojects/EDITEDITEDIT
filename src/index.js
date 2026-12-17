@@ -157,7 +157,7 @@ async function handleOrder(request, env) {
     'Heard about us': { multi_select: all('heard').map(n => ({ name: n })) },
     Audience: { multi_select: all('audience').map(n => ({ name: n })) },
     Consents: { rich_text: rt(consents) },
-    Files: { rich_text: rt(saved.length ? `Open with the "Order files" link. Stored in R2 bucket edit-uploads, folder orders/${orderKey}/\n` + saved.map(k => k.split('/').slice(2).join('/')).join('\n') : 'No files') },
+    Files: { rich_text: rt(saved.length ? `Open with the "Order files" link. Stored in R2 bucket edit-uploads, folder orders/${orderKey}/\n` + saved.map(k => k.split('/').slice(2).join('/')).join('\n') : `No files. Order folder orders/${orderKey}/`) },
   };
   if (website) props.Website = { url: website.slice(0, 2000) };
   if (filesUrl) props['Order files'] = { url: filesUrl };
