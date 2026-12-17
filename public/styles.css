@@ -224,14 +224,16 @@ img { background: #dcdcdc; color: transparent; }
 
 /* ---------- Text pages (terms) ---------- */
 .page { max-width: 760px; margin: 0 auto; padding: 3rem 1.5rem 6rem; font-size: 1.1rem; }
-.page .nav { justify-content: flex-start; margin-bottom: 3rem; }
+.page .nav { justify-content: flex-start; gap: .6rem; margin-bottom: 2.5rem; }
+.page .nav .pill, .page .nav .pill:nth-child(2) { min-width: 0; font-size: .95rem; padding: .25em .9em; }
 .page h1 { font-family: var(--mono); font-size: clamp(2.4rem, 6vw, 4rem); margin-bottom: 2rem; }
 .page h2 { font-family: var(--mono); font-size: 1.8rem; margin: 3rem 0 1rem; }
 .page .todo { background: var(--note); border-left: 4px solid var(--note-gold); padding: 1rem 1.2rem; font-style: italic; }
 
 /* ---------- Blog (/blog, pages made by src/blog.js from Notion) ---------- */
 a.icon { display: block; }
-a.icon img { width: 100%; }
+a.icon img { width: 100%; background: transparent; }
+a.icon:focus:not(:focus-visible) { outline: none; }
 .blog .lead { font-size: 1.25rem; margin: 0 0 2.5rem; }
 .blog-wide { max-width: 1180px; }
 .blog-head { text-align: center; max-width: 620px; margin: 0 auto 3rem; }
