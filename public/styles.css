@@ -281,3 +281,4 @@ a.icon:focus:not(:focus-visible) { outline: none; }
 .legal .updated { color: #666; font-size: .95rem; }
 .legal blockquote.form-text { margin: 0; padding: 1rem 1.2rem; background: #f6f5f1; border-left: 4px solid var(--yellow); }
 .legal blockquote.form-text p { margin: .3rem 0; }
+.page h2.faq-section { font-size: 1.5rem; margin: 2.5rem 0 1rem; }
