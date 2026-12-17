@@ -28,6 +28,19 @@
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGzEO4ecbMLblDKr",
     "STRIPE_PUBLISHABLE_KEY": "pk_test_51Ujpjd3d0QBdMwZ7BVILoW7VLj6lTls3jgUnR0WYRRntzVDkl7CPKnCJpFmnZONNUwQ612WjuwUNzauLaH2j9Sj000X5CAkdAW"
   },
+  // Settings for Cloudflare "preview" builds (the test copy made for each pull
+  // request). Same public sandbox keys and the same uploads bucket for now, since
+  // everything is still in Stripe test mode. Before launch, point previews at a
+  // separate bucket (e.g. edit-uploads-preview) so tests never touch real orders.
+  "previews": {
+    "vars": {
+      "TURNSTILE_SITE_KEY": "0x4AAAAAAGzEO4ecbMLblDKr",
+      "STRIPE_PUBLISHABLE_KEY": "pk_test_51Ujpjd3d0QBdMwZ7BVILoW7VLj6lTls3jgUnR0WYRRntzVDkl7CPKnCJpFmnZONNUwQ612WjuwUNzauLaH2j9Sj000X5CAkdAW"
+    },
+    "r2_buckets": [
+      { "binding": "UPLOADS", "bucket_name": "edit-uploads" }
+    ]
+  },
   // Every day at 03:00 UTC: tidy unpaid orders (see cleanUpUnpaid in src/index.js).
   "triggers": { "crons": ["0 3 * * *"] },
   // Lets you read the Worker's logs in the Cloudflare dashboard (Observability tab).
