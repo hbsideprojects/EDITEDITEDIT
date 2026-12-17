@@ -268,3 +268,16 @@ a.icon:focus:not(:focus-visible) { outline: none; }
 .post hr { border: 0; border-top: 1px solid #e2ded3; margin: 2.5rem 0; }
 .post code { background: var(--pill); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
 .post-cta { margin: 3rem 0 1.5rem; padding: 1.5rem; background: var(--paper); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+
+/* ---------- FAQ + legal pages ---------- */
+.faq-list { border-top: 1px solid #ddd; margin-bottom: 3rem; }
+.faq-item { border-bottom: 1px solid #ddd; padding: 1.1rem 0; }
+.faq-item summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: "+"; font-family: var(--mono); font-size: 1.6rem; line-height: 1; }
+.faq-item[open] summary::after { content: "–"; }
+.page .faq-item h2 { font-family: var(--sans); font-size: 1.15rem; font-weight: 600; margin: 0; line-height: 1.3; }
+.faq-item p { margin: .8rem 0 0; }
+.legal .updated { color: #666; font-size: .95rem; }
+.legal blockquote.form-text { margin: 0; padding: 1rem 1.2rem; background: #f6f5f1; border-left: 4px solid var(--yellow); }
+.legal blockquote.form-text p { margin: .3rem 0; }
