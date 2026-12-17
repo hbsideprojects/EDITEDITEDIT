@@ -245,6 +245,7 @@ a.icon img { width: 100%; }
 @media (max-width: 600px) { .post-grid { grid-template-columns: 1fr; } }
 .about .eyebrow { color: #6d685e; }
 .about h2 { font-family: var(--sans) !important; font-weight: 600; font-size: 1.5rem !important; }
+.about h2 .li { font-size: .85rem; font-weight: 400; margin-left: .6rem; vertical-align: middle; }
 .post-date { font-size: .9rem; color: #6d685e; margin: 0; }
 .post h1 { margin: .4rem 0 1.5rem; }
 .post h2 { font-family: var(--sans); font-weight: 600; font-size: 1.5rem; margin: 2.4rem 0 .8rem; }
