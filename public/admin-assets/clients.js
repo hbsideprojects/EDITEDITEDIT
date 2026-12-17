@@ -53,7 +53,7 @@
     const what = { edit: 'the new statement', audit: 'the audit report (PDF)', double: 'the new statement and the audit report' }[c.plan];
     return `<div class="deliver">
       <label>Attach ${what}<input type="file" name="files" multiple accept=".pdf,.doc,.docx,.txt,.rtf,.pages,.odt"></label>
-      <label>A personal line (optional)<textarea name="note" rows="3" placeholder="e.g. It was lovely talking to you about the new series."></textarea></label>
+      <label>A personal line (optional)<textarea name="note" rows="3" placeholder="e.g. It was lovely talking to you about the new series. (Hi and the sign-off are added for you.)"></textarea></label>
       <p class="help">Hugo and Cameron get a copy (BCC).</p>
       <div class="actions"><button type="button" class="pill small" data-preview>Preview email</button>
       <button type="button" class="pill small send" data-send>Send to ${h(c.email)} and mark Delivered</button>
@@ -66,7 +66,7 @@
   function invitePanel(c) {
     return `<div class="deliver">
       <p class="help" style="margin-top:0">Emails ${h(c.email)} that ${c.plan === 'double' ? 'the statement and report are' : 'the report is'} ready, with a button to book a 30-minute call${c.plan === 'double' ? ' (times when Hugo and Cameron are both free)' : ''}. No attachment: you share it on the call, then send it with "Deliver". Their booking moves them to <b>Report call</b> automatically.</p>
-      <label>A personal line (optional)<textarea name="note" rows="3"></textarea></label>
+      <label>A personal line (optional)<textarea name="note" rows="3" placeholder="Usually leave empty. Hi, the main message and the sign-off are added for you."></textarea></label>
       <div class="actions"><button type="button" class="pill small" data-preview="invite">Preview email</button>
       <button type="button" class="pill small send" data-send-invite>Send to ${h(c.email)}</button>
       <button type="button" class="link-btn" data-cancel>Cancel</button></div>

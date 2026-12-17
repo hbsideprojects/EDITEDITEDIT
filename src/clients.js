@@ -102,23 +102,34 @@ export async function readyEmail(env, c, note, origin, kind = 'delivered') {
   const s = await getSettings(env);
   const first = String(c.name || '').trim().split(/\s+/)[0] || 'there';
   let r = READY[c.plan];
-  const invite = kind === 'invite'; // Audit: "your report is ready, book a call to go through it"
-  if (invite) r = c.plan === 'double'
-    ? { subject: 'Your new statement and audit report are ready', what: "We've finished your new artist statement and your website audit, and we'd love to walk you through them." }
-    : { subject: 'Your website audit report is ready', what: "We've finished your website audit, and we'd love to walk you through it." };
+  const invite = kind === 'invite'; // Audit/Double: "your report is ready, book a call to go through it"
+  const dbl = c.plan === 'double';
+  let paras = [r.what], after = [];
   let bookUrl = null;
-  if (invite) bookUrl = await bookingLinkFor(env, c, origin);
-  const btn = bookUrl ? `<p>Pick a time for a ${s.callMinutes}-minute video call with the team. We'll share ${c.plan === 'double' ? 'them' : 'the report'} on the call and send ${c.plan === 'double' ? 'them' : 'it'} to you straight after.</p>
-<p style="margin:24px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Book your ${s.callMinutes}-minute call</a></p>` : '';
+  if (invite) {
+    r = { subject: dbl ? 'Your new statement and audit report are ready' : 'Your website audit report is ready' };
+    paras = [
+      dbl ? "Hope all is well. We've finished your new artist statement and your website audit, and they're ready to share."
+          : "Hope all is well. We've finished auditing your website, and your report is ready to share.",
+      `We'd like to take you through ${dbl ? 'them' : 'it'} on a ${s.callMinutes}-minute video call. When you have a moment, could you book a time that suits you using the link below?`,
+    ];
+    after = [`Pick a time for a ${s.callMinutes}-minute video call with the team. We'll share ${dbl ? 'them' : 'the report'} on the call and send ${dbl ? 'them' : 'it'} to you straight after.`];
+    bookUrl = await bookingLinkFor(env, c, origin);
+  }
+  const P = t => `<p>${esc(t)}</p>`;
+  const noteHtml = note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : '';
+  const btn = bookUrl ? `<p style="margin:24px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Book your ${s.callMinutes}-minute call</a></p>` : '';
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
 <p>Hi ${esc(first)},</p>
 <p><b>${esc(r.subject)}.</b></p>
-<p>${esc(r.what)}</p>
-${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : ''}
+${paras.map(P).join('\n')}
+${noteHtml}
 ${btn}
+${after.map(P).join('\n')}
 <p>Any questions, just reply to this email.</p>
 <p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
-  const text = `Hi ${first},\n\n${r.subject}.\n\n${r.what}\n\n${note ? note + '\n\n' : ''}${bookUrl ? `Book your ${s.callMinutes}-minute call (we'll share the report on the call): ${bookUrl}\n\n` : ''}Any questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
+  const text = [`Hi ${first},`, `${r.subject}.`, ...paras, ...(note ? [note] : []), ...(bookUrl ? [`Book your ${s.callMinutes}-minute call: ${bookUrl}`] : []), ...after,
+    'Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com'].join('\n\n') + '\n';
   return { to: c.email, subject: r.subject, html, text, bookUrl };
 }
 
