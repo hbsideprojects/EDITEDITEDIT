@@ -61,9 +61,23 @@ export async function listClients(env) {
   return rows;
 }
 
+// Orders without uploaded files (e.g. some Audits, before 17 Dec) have no
+// order folder in the Files column; the page body still names it.
+async function findOrderKey(env, c) {
+  if (c.order) return c.order;
+  try {
+    const res = await notion(env, 'GET', `/v1/blocks/${c.id}/children?page_size=100`);
+    const m = JSON.stringify(res.results || []).match(/orders\/([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8})\//);
+    c.order = m ? m[1] : null;
+  } catch (err) { console.error('Order key lookup failed', err); }
+  return c.order;
+}
+
 async function getClient(env, pageId) {
   if (!/^[0-9a-f-]{32,36}$/i.test(pageId || '')) return null;
-  return readRow(await notion(env, 'GET', `/v1/pages/${pageId}`));
+  const c = readRow(await notion(env, 'GET', `/v1/pages/${pageId}`));
+  await findOrderKey(env, c);
+  return c;
 }
 
 // ---------- Moving a client between stages (no email) ----------
