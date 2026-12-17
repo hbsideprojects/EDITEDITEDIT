@@ -6,6 +6,7 @@
 import { createLink, handleFiles } from './files.js';
 import { pausedPlansNow, createBookingToken, handleBookingInfo, handleBook, getSettings } from './calls.js';
 import { handleAdmin } from './admin.js';
+import { handleBlog } from './blog.js';
 
 export default {
   // Runs once a day (see "triggers" in wrangler.jsonc): tidies unpaid orders.
@@ -13,8 +14,13 @@ export default {
     ctx.waitUntil(cleanUpUnpaid(env));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Blog: articles come from the Notion "Blog" database (see src/blog.js)
+    if (url.pathname === '/blog' || url.pathname.startsWith('/blog/')) {
+      return handleBlog(request, env, ctx);
+    }
 
     if (url.pathname === '/api/availability' && request.method === 'GET') {
       return json({ paused: await pausedPlansNow(env).catch(err => { console.error(err); return {}; }), turnstileSiteKey: turnstileOn(env) ? env.TURNSTILE_SITE_KEY : null });

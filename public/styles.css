@@ -223,3 +223,28 @@ img { background: #dcdcdc; color: transparent; }
 .page h1 { font-family: var(--mono); font-size: clamp(2.4rem, 6vw, 4rem); margin-bottom: 2rem; }
 .page h2 { font-family: var(--mono); font-size: 1.8rem; margin: 3rem 0 1rem; }
 .page .todo { background: var(--note); border-left: 4px solid var(--note-gold); padding: 1rem 1.2rem; font-style: italic; }
+
+/* ---------- Blog (/blog, pages made by src/blog.js from Notion) ---------- */
+a.icon { display: block; }
+a.icon img { width: 100%; }
+.blog .lead { font-size: 1.25rem; margin: 0 0 2.5rem; }
+.post-card { padding: 2rem 0; border-top: 1px solid #e2ded3; }
+.post-card img { border-radius: 12px; margin-bottom: 1rem; aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
+.post-card h2 { font-family: var(--sans); font-weight: 600; font-size: 1.6rem; margin: .3rem 0 .6rem; }
+.post-card h2 a { text-decoration: none; }
+.post-card h2 a:hover { background: var(--yellow); }
+.post-card .pill { margin-top: .4rem; }
+.post-date { font-size: .9rem; color: #6d685e; margin: 0; }
+.post h1 { margin: .4rem 0 1.5rem; }
+.post h2 { font-family: var(--sans); font-weight: 600; font-size: 1.5rem; margin: 2.4rem 0 .8rem; }
+.post h3 { font-family: var(--sans); font-weight: 600; font-size: 1.2rem; margin: 2rem 0 .6rem; }
+.post p, .post li { line-height: 1.65; }
+.post-cover { border-radius: 12px; margin: 0 0 2rem; width: 100%; }
+.post figure { margin: 2rem 0; }
+.post figure img { border-radius: 8px; }
+.post figcaption { font-size: .9rem; color: #6d685e; margin-top: .5rem; }
+.post blockquote { margin: 2rem 0; padding: .2rem 0 .2rem 1.2rem; border-left: 4px solid var(--yellow); font-family: var(--serif); font-style: italic; font-size: 1.3rem; }
+.post .callout { background: var(--note); border-left: 4px solid var(--note-gold); padding: 1rem 1.2rem; margin: 1.5rem 0; }
+.post hr { border: 0; border-top: 1px solid #e2ded3; margin: 2.5rem 0; }
+.post code { background: var(--pill); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
+.post-cta { margin: 3rem 0 1.5rem; padding: 1.5rem; background: var(--paper); border-radius: 12px; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
