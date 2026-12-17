@@ -98,7 +98,12 @@ const READY = {
   double: { subject: 'Your new statement and audit report', what: 'As promised on our call, your new artist statement and your website audit report are attached.' },
 };
 
-export async function readyEmail(env, c, note, origin, kind = 'delivered') {
+// The email is kept as plain text that Hugo/Cameron can edit in /admin:
+// blank line = new paragraph, a paragraph wrapped in *stars* = bold,
+// the line [Book your call] = the booking button.
+export const BUTTON_LINE = '[Book your call]';
+
+export async function readyEmail(env, c, origin, kind = 'delivered', edit = {}) {
   const s = await getSettings(env);
   const first = String(c.name || '').trim().split(/\s+/)[0] || 'there';
   let r = READY[c.plan];
@@ -112,25 +117,32 @@ export async function readyEmail(env, c, note, origin, kind = 'delivered') {
       dbl ? "Hope all is well. We've finished your new artist statement and your website audit, and they're ready to share."
           : "Hope all is well. We've finished auditing your website, and your report is ready to share.",
       `We'd like to take you through ${dbl ? 'them' : 'it'} on a ${s.callMinutes}-minute video call. When you have a moment, could you book a time that suits you using the link below?`,
+      BUTTON_LINE,
     ];
     after = [`Pick a time for a ${s.callMinutes}-minute video call with the team. We'll share ${dbl ? 'them' : 'the report'} on the call and send ${dbl ? 'them' : 'it'} to you straight after.`];
     bookUrl = await bookingLinkFor(env, c, origin);
   }
-  const P = t => `<p>${esc(t)}</p>`;
-  const noteHtml = note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : '';
-  const btn = bookUrl ? `<p style="margin:24px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Book your ${s.callMinutes}-minute call</a></p>` : '';
+  const defaultBody = [`Hi ${first},`, `*${r.subject}.*`, ...paras, ...after,
+    'Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT'].join('\n\n');
+  const body = String(edit.body || '').replace(/\r\n?/g, '\n').trim().slice(0, 6000) || defaultBody;
+  const subject = String(edit.subject || '').replace(/\s+/g, ' ').trim().slice(0, 200) || r.subject;
+  const btnText = `Book your ${s.callMinutes}-minute call`;
+  const isBtn = p => /^\[\s*book[^\]]*\]$/i.test(p);
+
+  const blocks = body.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const htmlBlocks = blocks.map(p => {
+    if (isBtn(p)) return bookUrl ? `<p style="margin:24px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">${esc(btnText)}</a></p>` : '';
+    const bold = /^\*[^*][\s\S]*\*$/.test(p);
+    const inner = esc(bold ? p.slice(1, -1) : p).replace(/\n/g, '<br>');
+    return `<p>${bold ? `<b>${inner}</b>` : inner}</p>`;
+  });
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
-<p>Hi ${esc(first)},</p>
-<p><b>${esc(r.subject)}.</b></p>
-${paras.map(P).join('\n')}
-${noteHtml}
-${btn}
-${after.map(P).join('\n')}
-<p>Any questions, just reply to this email.</p>
-<p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
-  const text = [`Hi ${first},`, `${r.subject}.`, ...paras, ...(note ? [note] : []), ...(bookUrl ? [`Book your ${s.callMinutes}-minute call: ${bookUrl}`] : []), ...after,
-    'Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com'].join('\n\n') + '\n';
-  return { to: c.email, subject: r.subject, html, text, bookUrl };
+${htmlBlocks.filter(Boolean).join('\n')}
+<p><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
+  const text = blocks.map(p => isBtn(p) ? (bookUrl ? `${btnText}: ${bookUrl}` : '') : p.replace(/^\*([\s\S]*)\*$/, '$1'))
+    .filter(Boolean).concat('editeditedit.com').join('\n\n') + '\n';
+  const hasButton = blocks.some(isBtn);
+  return { to: c.email, subject, html, text, bookUrl, body, defaultBody, hasButton };
 }
 
 async function bookingLinkFor(env, c, origin) {
@@ -147,16 +159,18 @@ async function bookingLinkFor(env, c, origin) {
   return bookUrl;
 }
 
-// GET /admin/api/clients/preview?pageId=…  → the email as the artist will see it
-export async function previewDelivery(env, url) {
-  const c = await getClient(env, url.searchParams.get('pageId'));
+// POST /admin/api/clients/preview {pageId, kind, subject?, body?} → the email
+// as the artist will see it. Without body/subject it returns the standard
+// wording, which the admin page puts in the editable box.
+export async function previewDelivery(env, b, origin) {
+  const c = await getClient(env, b.pageId);
   if (!c) return json({ error: 'Client not found.' }, 404);
-  const kind = url.searchParams.get('kind') === 'invite' ? 'invite' : 'delivered';
-  const e = await readyEmail(env, c, url.searchParams.get('note') || '', url.origin, kind);
-  return json({ to: e.to, subject: e.subject, html: e.html });
+  const kind = b.kind === 'invite' ? 'invite' : 'delivered';
+  const e = await readyEmail(env, c, origin, kind, { subject: b.subject, body: b.body });
+  return json({ to: e.to, subject: e.subject, html: e.html, body: e.body, hasButton: e.hasButton });
 }
 
-// POST /admin/api/clients/deliver (form: pageId, note, files) → sends + marks Delivered
+// POST /admin/api/clients/deliver (form: pageId, subject, body, files) → sends + marks Delivered
 export async function deliverClient(env, request, url) {
   if (!env.RESEND_API_KEY) return json({ error: 'Email is not set up (RESEND_API_KEY).' }, 503);
   const form = await request.formData().catch(() => null);
@@ -182,8 +196,7 @@ export async function deliverClient(env, request, url) {
     attachments.push({ filename: f.name, content: b64(bytes) });
   }
 
-  const note = String(form.get('note') || '').trim().slice(0, 3000);
-  const e = await readyEmail(env, c, note, url.origin);
+  const e = await readyEmail(env, c, url.origin, 'delivered', { subject: form.get('subject'), body: form.get('body') });
   try {
     await resend(env, 'POST', '/emails', {
       from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [e.to], reply_to: 'words@editeditedit.com',
@@ -212,7 +225,7 @@ function b64(bytes) {
   return btoa(s);
 }
 
-// POST /admin/api/clients/invite {pageId, note} → Audit: emails the
+// POST /admin/api/clients/invite {pageId, subject, body} → Audit: emails the
 // "report ready, book your call" link (no attachment; status changes to
 // "Report call booked" when the artist books).
 export async function inviteClient(env, body, origin) {
@@ -221,8 +234,9 @@ export async function inviteClient(env, body, origin) {
   if (!c) return json({ error: 'Client not found.' }, 404);
   if (c.plan === 'edit') return json({ error: 'The Edit has no report call.' }, 400);
   if (!c.order) return json({ error: 'This order has no booking record (made before the booking page existed).' }, 400);
-  const e = await readyEmail(env, c, String(body.note || '').trim().slice(0, 3000), origin, 'invite');
+  const e = await readyEmail(env, c, origin, 'invite', { subject: body.subject, body: body.body });
   if (!e.bookUrl) return json({ error: 'Could not make a booking link.' }, 500);
+  if (!e.hasButton) return json({ error: `Keep the line ${BUTTON_LINE} in the email: it becomes the booking button.` }, 400);
   await resend(env, 'POST', '/emails', {
     from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [e.to], reply_to: 'words@editeditedit.com',
     bcc: env.ORDER_ALERT_TO ? String(env.ORDER_ALERT_TO).split(',').map(x => x.trim()).filter(Boolean) : undefined,

@@ -61,8 +61,9 @@ export async function handleAdmin(request, url, env) {
     let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
     return moveClient(env, body).catch(err => json({ error: err.message }, 502));
   }
-  if (path === '/admin/api/clients/preview' && request.method === 'GET') {
-    return previewDelivery(env, url).catch(err => json({ error: err.message }, 502));
+  if (path === '/admin/api/clients/preview' && request.method === 'POST') {
+    let body; try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+    return previewDelivery(env, body, url.origin).catch(err => json({ error: err.message }, 502));
   }
   // Availability: time off (kept by the site, not in Google Calendar)
   if (path === '/admin/api/availability' && request.method === 'GET') {
