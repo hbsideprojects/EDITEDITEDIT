@@ -85,11 +85,16 @@ img { background: #dcdcdc; color: transparent; }
 .tile-window figcaption { font-size: .7rem; font-weight: 600; padding: .25rem .6rem; }
 .tile-frame { background: #e2e2e2; padding: 12px; }
 .tile-frame figcaption { position: absolute; left: 0; right: 0; bottom: -1.6rem; text-align: center; }
-.t-looking { left: -2%;  top: 5rem;  width: 26%; aspect-ratio: 330 / 390; }
-.t-stairs  { right: 2%;  top: 8rem;  width: 22%; aspect-ratio: 270 / 320; }
+/* looking, stairs and studio sit near the screen edges (Hugo, 17 Dec), so they
+   cover less of the EDIT_EDIT wordmark: measured from the window edge, never
+   more than 20% outside the centred column on very wide screens. */
+.t-looking { left: max(calc((100% - 100vw) / 2 + 1.5rem), -20%); top: -2rem; width: 26%; aspect-ratio: 330 / 390; }
+.t-stairs  { right: max(calc((100% - 100vw) / 2 + 2rem), -20%); top: 3.5rem; width: 22%; aspect-ratio: 270 / 320; }
 .t-pigment { right: -6%; top: 26rem; width: 28%; aspect-ratio: 340 / 410; }
-.t-studio  { left: 10%;  top: 23rem; width: 12%; aspect-ratio: 1; }
+.t-studio  { left: max(calc((100% - 100vw) / 2 + 5rem), -14%); top: 25rem; width: 12%; aspect-ratio: 1; }
 .t-pov     { left: 5%;   top: 37rem; width: 12%; aspect-ratio: 150 / 185; }
+/* Laptop-size screens: a little smaller so it doesn't touch the menu pills */
+@media (max-width: 1440px) { .t-looking { width: 20%; } }
 
 /* ---------- Notes window (used in several sections) ---------- */
 .note { background: var(--note); border-radius: 14px; padding: 1.1rem 1.6rem 1.8rem; }
