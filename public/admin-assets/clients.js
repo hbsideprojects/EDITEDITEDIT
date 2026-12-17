@@ -35,7 +35,7 @@
       <header><strong>${h(c.name)}</strong><span class="pkg pkg-${c.plan}">${PKG[c.plan]}</span>
         <span class="links"><a href="${h(c.notion)}" target="_blank" rel="noopener">Notion</a>${c.filesUrl ? ` · <a href="${h(c.filesUrl)}" target="_blank" rel="noopener">Order files</a>` : ''}</span></header>
       <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><span style="width:${pct}%"></span></div>
-      <ol class="stages">${stages.map((st, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${h(label(c, st))}</li>`).join('')}</ol>
+      <ol class="stages">${stages.map((st, k) => `${k ? '<li class="arrow" aria-hidden="true">→</li>' : ''}<li class="${k < i ? 'done' : k === i ? 'now' : ''}">${h(label(c, st))}</li>`).join('')}</ol>
       ${c.invited && c.status === 'Second check' ? `<p class="meta"><span class="due soon">Call invite sent ${h(dateText(c.invited))} · waiting for them to book</span></p>` : ''}
       <p class="meta">${h(c.email)} · ordered ${h(dateText(c.ordered))}${c.call ? ` · call ${h(dateText(c.call))} ${h(timeText(c.call))}` : ''}${c.deliveredOn ? ` · delivered ${h(dateText(c.deliveredOn))}` : ''} ${due}</p>
       <div class="actions">

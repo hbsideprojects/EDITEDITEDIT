@@ -54,6 +54,7 @@ code { background: var(--note); padding: .05em .35em; border-radius: 4px; font-s
 .bar span { display: block; height: 100%; background: var(--ink); border-radius: 999px; transition: width .3s; }
 .stages { list-style: none; display: flex; justify-content: space-between; padding: 0; margin: 0 0 .5rem; font-size: .78rem; color: #a7a296; }
 .stages li.done { color: var(--ink); }
+.stages li.arrow { color: #000; }
 .stages li.now { color: var(--ink); font-weight: 600; background: var(--yellow); padding: 0 .4em; border-radius: 4px; }
 .client .meta { font-size: .85rem; color: #6d685e; margin: .2rem 0 .6rem; }
 .due { display: inline-block; margin-left: .3rem; padding: .05em .55em; border-radius: 6px; background: var(--note); color: var(--ink); font-weight: 500; }
