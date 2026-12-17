@@ -5,6 +5,11 @@ import { notion, esc } from './index.js';
 
 export const BLOG_DATA_SOURCE = '43935c1c-8500-811b-bc49-000bf7cb846d';
 const CACHE_SECONDS = 300;
+// The real address of the site. Canonical links and structured data always point here,
+// so search engines never index the test address (workers.dev) by mistake.
+export const SITE = 'https://editeditedit.com';
+// Fixed pages for the sitemap (blog articles are added automatically from Notion).
+const STATIC_PAGES = ['/', '/about', '/faq', '/blog', '/terms', '/privacy'];
 
 export async function handleBlog(request, env, ctx) {
   const url = new URL(request.url);
@@ -37,6 +42,24 @@ export async function handleBlog(request, env, ctx) {
     const put = cache.put(key, res.clone());
     if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
   }
+  return res;
+}
+
+// /sitemap.xml: the fixed pages plus every published blog article, so new articles
+// are found by Google and AI search without anyone updating a file.
+export async function handleSitemap(env, ctx) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const key = new Request(SITE + '/sitemap.xml');
+  if (cache) { const hit = await cache.match(key); if (hit) return hit; }
+  let posts = [];
+  if (env.NOTION_TOKEN) {
+    try { posts = await listPosts(env); } catch (err) { console.error('Sitemap: blog list failed', err); }
+  }
+  const urls = STATIC_PAGES.map(p => `  <url><loc>${SITE}${p}</loc></url>`)
+    .concat(posts.map(p => `  <url><loc>${SITE}/blog/${p.slug}</loc>${p.edited || p.date ? `<lastmod>${p.edited || p.date}</lastmod>` : ''}</url>`));
+  const res = new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
+    { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': `public, max-age=${CACHE_SECONDS}` } });
+  if (cache) { const put = cache.put(key, res.clone()); if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put; }
   return res;
 }
 
@@ -79,6 +102,7 @@ export async function listPosts(env) {
       date: (pr.Date && pr.Date.date && pr.Date.date.start) || (p.created_time || '').slice(0, 10),
       summary: plain(pr.Summary && pr.Summary.rich_text),
       cover: fileUrl(cover),
+      edited: (p.last_edited_time || '').slice(0, 10),
     };
   });
 }
@@ -168,7 +192,7 @@ export function blocksToHtml(blocks) {
 // ---------- Pages ----------
 const dateText = d => d ? new Date(d + (d.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }) : '';
 
-function page(title, body, { status = 200, description = '', canonical = '', image = '', wide = false } = {}) {
+function page(title, body, { status = 200, description = '', canonical = '', image = '', wide = false, type = 'website', ld = null } = {}) {
   const html = `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
@@ -181,7 +205,11 @@ function page(title, body, { status = 200, description = '', canonical = '', ima
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
   <meta property="og:title" content="${esc(title)}">
   ${description ? `<meta property="og:description" content="${esc(description)}">` : ''}
-  ${image ? `<meta property="og:image" content="${esc(image)}">` : '<meta property="og:image" content="/images/og.jpg">'}
+  ${image ? `<meta property="og:image" content="${esc(image)}">` : `<meta property="og:image" content="${SITE}/images/og.jpg">`}
+  <meta property="og:type" content="${type}">
+  ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
+  <meta property="og:site_name" content="EDIT EDIT EDIT">
+  ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@1,400;1,700&family=Work+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -200,7 +228,7 @@ ${body}
     <p class="mono wordmark-small">EDIT_EDIT_EDIT</p>
     <p class="footer-line">Send us <span class="selected">your statement,</span> we'll make it better</p>
     <a class="pill" href="/#pricing">Get started</a>
-    <p class="contact"><a href="mailto:words@editeditedit.com">words@editeditedit.com</a> · <a href="/blog">Blog</a> · <a href="/about">About</a> · <a href="/terms">Terms &amp; credits</a> · © 2026 EDIT EDIT EDIT</p>
+    <p class="contact"><a href="mailto:words@editeditedit.com">words@editeditedit.com</a> · <a href="/blog">Blog</a> · <a href="/about">About</a> · <a href="/faq">FAQ</a> · <a href="/terms">Terms &amp; credits</a> · <a href="/privacy">Privacy</a> · © 2026 EDIT EDIT EDIT</p>
   </footer>
 </body>
 </html>`;
@@ -221,7 +249,10 @@ function listPage(posts, origin) {
       <p class="lead">${esc(BLOG_INTRO)}</p>
     </header>
     ${items ? `<div class="post-grid">${items}</div>` : '<p>First articles coming soon.</p>'}`,
-  { description: BLOG_INTRO, canonical: origin + '/blog', wide: true });
+  { description: BLOG_INTRO, canonical: SITE + '/blog', wide: true,
+    ld: { '@context': 'https://schema.org', '@type': 'Blog', name: 'EDIT EDIT EDIT blog', url: SITE + '/blog', description: BLOG_INTRO,
+      publisher: { '@id': SITE + '/#org' },
+      blogPost: posts.map(p => ({ '@type': 'BlogPosting', headline: p.title, url: `${SITE}/blog/${p.slug}`, datePublished: p.date })) } });
 }
 
 async function postPage(env, post, origin) {
@@ -234,5 +265,12 @@ async function postPage(env, post, origin) {
     </article>
     <p class="post-cta">Want your statement to read like you? <a class="pill" href="/#pricing">See the packages</a></p>
     <p><a href="/blog">← All articles</a></p>`,
-  { description: post.summary, canonical: `${origin}/blog/${post.slug}`, image: post.cover && !/amazonaws|notion/.test(post.cover) ? post.cover : '' });
+  { description: post.summary, canonical: `${SITE}/blog/${post.slug}`, type: 'article',
+    image: post.cover && !/amazonaws|notion/.test(post.cover) ? post.cover : '',
+    ld: { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.summary || undefined,
+      datePublished: post.date, dateModified: post.edited || post.date, url: `${SITE}/blog/${post.slug}`,
+      mainEntityOfPage: `${SITE}/blog/${post.slug}`, inLanguage: 'en-GB',
+      image: post.cover && !/amazonaws|notion/.test(post.cover) ? post.cover : `${SITE}/images/og.jpg`,
+      author: { '@type': 'Organization', '@id': SITE + '/#org', name: 'EDIT EDIT EDIT' },
+      publisher: { '@type': 'Organization', '@id': SITE + '/#org', name: 'EDIT EDIT EDIT', logo: { '@type': 'ImageObject', url: SITE + '/images/og.jpg' } } } });
 }
