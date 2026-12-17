@@ -123,9 +123,13 @@ export async function readyEmail(env, c, origin, kind = 'delivered', edit = {}) 
     bookUrl = await bookingLinkFor(env, c, origin);
   }
   let closing = ['Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT'];
-  if (!invite && c.plan === 'audit') { // Hugo's wording, 17 Dec
-    paras = ['Lovely to talk to you earlier. As promised on our call, your website audit report is attached.'];
-    closing = ['Best wishes,\nHugo and the team at EDIT EDIT EDIT'];
+  if (!invite) { // Hugo's wording, 17 Dec (Audit style for all three)
+    paras = [{
+      edit: 'Hope all is well. As promised, your new artist statement is attached.',
+      audit: 'Lovely to talk to you earlier. As promised on our call, your website audit report is attached.',
+      double: 'Lovely to talk to you earlier. As promised on our call, your new artist statement and your website audit report are attached.',
+    }[c.plan]];
+    closing = [c.plan === 'edit' ? 'Best wishes,\nthe team at EDIT EDIT EDIT' : 'Best wishes,\nHugo and the team at EDIT EDIT EDIT'];
   }
   const defaultBody = [`Hi ${first},`, `*${r.subject}.*`, ...paras, ...after, ...closing].join('\n\n');
   const body = String(edit.body || '').replace(/\r\n?/g, '\n').trim().slice(0, 6000) || defaultBody;

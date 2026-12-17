@@ -239,7 +239,9 @@ export async function handleBook(request, env) {
     o.notion ? `Notion: ${o.notion}` : '',
   ].filter(Boolean).join('\n');
   const events = [];
-  let link = null;
+  // A video link saved in /admin wins (Double: Hugo's first, then Cameron's).
+  // Only when nobody has one do we try to make a Google Meet link.
+  let link = hosts.map(h => h.videoLink).find(Boolean) || null;
   try {
     for (const h of hosts) {
       const made = await g.createEvent(h.calendarId, {
@@ -256,8 +258,6 @@ export async function handleBook(request, env) {
     for (const e of events) await g.deleteEvent(e.calendarId, e.id).catch(() => {});
     return json({ error: 'The call could not be added to our calendar. Please try again, or email words@editeditedit.com.' }, 502);
   }
-  if (!link) link = hosts.map(h => h.videoLink).find(Boolean) || null;
-
   // 2. Moving an existing call: remove the old events.
   if (old) for (const e of old.events || []) await g.deleteEvent(e.calendarId, e.id).catch(err => console.error('Old event delete failed', err));
 
