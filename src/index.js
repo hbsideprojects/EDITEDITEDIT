@@ -3,8 +3,9 @@
 // Cloudflare runs this only for addresses starting /api/.
 // Every other address is a normal page from the public/ folder.
 // =========================================================
-import blackouts from '../config/blackouts.json';
 import { createLink, handleFiles } from './files.js';
+import { pausedPlansNow, createBookingToken, handleBookingInfo, handleBook, getSettings } from './calls.js';
+import { handleAdmin } from './admin.js';
 
 export default {
   // Runs once a day (see "triggers" in wrangler.jsonc): tidies unpaid orders.
@@ -16,7 +17,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/availability' && request.method === 'GET') {
-      return json({ paused: pausedPlans(new Date()), turnstileSiteKey: turnstileOn(env) ? env.TURNSTILE_SITE_KEY : null });
+      return json({ paused: await pausedPlansNow(env).catch(err => { console.error(err); return {}; }), turnstileSiteKey: turnstileOn(env) ? env.TURNSTILE_SITE_KEY : null });
     }
 
     if (url.pathname === '/api/order' && request.method === 'POST') {
@@ -35,6 +36,19 @@ export default {
       return handleFiles(url, env);
     }
 
+    // Step 5: booking the call (page: /book?t=<secret code>)
+    if (url.pathname === '/api/booking' && request.method === 'GET') {
+      return handleBookingInfo(url, env);
+    }
+    if (url.pathname === '/api/booking' && request.method === 'POST') {
+      return handleBook(request, env);
+    }
+
+    // Password-protected admin dashboard (call times, blackouts)
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+      return handleAdmin(request, url, env);
+    }
+
     if (url.pathname === '/api/health' && request.method === 'GET') {
       return handleHealth(env);
     }
@@ -44,31 +58,7 @@ export default {
 };
 
 // ---------- Which packages are paused today ----------
-// Art fair blackouts: paused from N days before a fair starts until it ends,
-// so no 10-day delivery lands during a fair. Returns { plan: 'YYYY-MM-DD' }
-// where the date is the day bookings reopen.
-export function pausedPlans(now) {
-  const today = now.toISOString().slice(0, 10);
-  const paused = {};
-  for (const p of blackouts.periods) {
-    const from = addDays(p.start, -blackouts.pause_orders_days_before);
-    if (today >= from && today <= p.end) {
-      const reopen = addDays(p.end, 1);
-      for (const plan of blackouts.applies_to) {
-        if (!paused[plan] || reopen > paused[plan]) paused[plan] = reopen;
-      }
-    }
-  }
-  // TODO (booking step): add holiday pauses from "EDIT pause" events in
-  // Hugo's and Cameron's Google Calendars.
-  return paused;
-}
-
-function addDays(iso, n) {
-  const d = new Date(iso + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
+// Lives in calls.js now (art fair blackouts + "EDIT pause" calendar events).
 
 // ---------- Settings ----------
 // Prices in pence. Change here if the prices change.
@@ -111,7 +101,7 @@ async function handleOrder(request, env) {
   const plan = text('plan');
   const pkg = PACKAGES[plan];
   if (!pkg) return json({ error: 'Please choose a package.' }, 400);
-  if (pausedPlans(new Date())[plan]) return json({ error: 'That package is paused at the moment.' }, 409);
+  if ((await pausedPlansNow(env).catch(() => ({})))[plan]) return json({ error: 'That package is paused at the moment.' }, 409);
   const email = text('email');
   const name = text('name');
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Please check your name and email.' }, 400);
@@ -142,6 +132,12 @@ async function handleOrder(request, env) {
     try { filesUrl = `${origin}/files/${await createLink(env, orderKey)}`; }
     catch (err) { console.error('Files link failed', err); }
   }
+
+  // A private link for booking the call after payment (step 5).
+  let bookToken = null;
+  try { bookToken = await createBookingToken(env, orderKey); }
+  catch (err) { console.error('Booking link failed', err); }
+  const bookUrl = bookToken ? `${origin}/book?t=${bookToken}` : null;
 
   // 3. The Notion row, marked "Awaiting payment".
   const website = text('website') || text('website_optional');
@@ -223,7 +219,7 @@ async function handleOrder(request, env) {
     name, email, plan, pkg: pkg.name, amount: pkg.pence / 100,
     what: text('what_you_make'), website, social: text('social_links') || text('instagram'),
     purpose: text('statement_purpose'), audience: all('audience'), heard: all('heard'),
-    anything: text('anything_else'), files: saved.length, filesUrl,
+    anything: text('anything_else'), files: saved.length, filesUrl, bookToken, bookUrl,
     notion: `https://www.notion.so/${pageId.replace(/-/g, '')}`,
   }), { httpMetadata: { contentType: 'application/json' } }).catch(err => console.error('Order summary save failed', err));
 
@@ -249,7 +245,14 @@ async function handleStatus(url, env) {
 
   const paid = s.payment_status === 'paid';
   if (paid) await markPaid(env, s);
-  return json({ paid, status: s.status, plan: s.metadata && s.metadata.plan, email: s.customer_details && s.customer_details.email });
+  // Packages with a call before the work get sent straight to the booking page.
+  let bookUrl = null;
+  if (paid && s.metadata && s.metadata.order && env.UPLOADS) {
+    const settings = await getSettings(env);
+    const meta = await env.UPLOADS.get(`meta/${s.metadata.order}.json`).then(o => o && o.json()).catch(() => null);
+    if (meta && meta.bookToken && settings.bookable.includes(meta.plan)) bookUrl = `/book?t=${meta.bookToken}&paid=1`;
+  }
+  return json({ paid, status: s.status, plan: s.metadata && s.metadata.plan, email: s.customer_details && s.customer_details.email, bookUrl });
 }
 
 // Everything that happens once an order is paid. Safe to run more than once:
@@ -261,6 +264,18 @@ async function markPaid(env, s) {
     await notion(env, 'PATCH', `/v1/pages/${pageId}`, {
       properties: { Status: { select: { name: 'Paid' } } },
     }).catch(err => console.error('Notion paid update failed', err));
+  }
+  if (order && env.UPLOADS) {
+    // Marks the order as paid for the booking page.
+    if (!(await env.UPLOADS.head(`meta/${order}.paid`))) {
+      await env.UPLOADS.put(`meta/${order}.paid`, new Date().toISOString());
+      // The Audit is due 10 days from the order (decided 16 Dec): write it into Notion now.
+      if (s.metadata.plan === 'audit' && pageId && env.NOTION_TOKEN) {
+        const due = new Date(Date.now() + 10 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+        await notion(env, 'PATCH', `/v1/pages/${pageId}`, { properties: { 'Deliver by': { date: { start: due } } } })
+          .catch(err => console.error('Notion deliver-by failed', err));
+      }
+    }
   }
   if (order) {
     await sendOrderAlert(env, order).catch(err => console.error('Order email failed', err));
@@ -323,8 +338,8 @@ async function sendArtistConfirmation(env, orderKey) {
   const o = await metaObj.json();
   const first = String(o.name || '').split(' ')[0] || 'there';
   const next = WHAT_NEXT[o.plan] || WHAT_NEXT.edit;
-  // Until the booking page exists, the button opens an email to words@ to arrange the call.
-  const bookUrl = 'mailto:words@editeditedit.com?subject=' + encodeURIComponent(`Book my 30-minute call (${o.pkg}, ${o.name})`);
+  // The button opens the booking page (older orders without a link: an email to words@).
+  const bookUrl = o.bookUrl || 'mailto:words@editeditedit.com?subject=' + encodeURIComponent(`Book my 30-minute call (${o.pkg}, ${o.name})`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px">
 <p>Hi ${esc(first)},</p>
 <p><b>Got it. Over to us now.</b></p>
@@ -333,7 +348,7 @@ async function sendArtistConfirmation(env, orderKey) {
 ${o.plan === 'audit' ? '' : `<p style="margin:28px 0"><a href="${bookUrl}" style="background:#111;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Schedule your 30-minute call</a></p>`}
 <p>Any questions, just reply to this email.</p>
 <p>Best wishes,<br>the team at EDIT EDIT EDIT<br><a href="https://editeditedit.com" style="color:#111">editeditedit.com</a></p></div>`;
-  const textBody = `Hi ${first},\n\nGot it. Over to us now.\n\nThank you for ordering ${o.pkg} (£${o.amount}). Your payment went through and we have your answers and files.\n\n${next}${o.plan === 'audit' ? '' : '\n\nSchedule your 30-minute call: email words@editeditedit.com'}\n\nAny questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
+  const textBody = `Hi ${first},\n\nGot it. Over to us now.\n\nThank you for ordering ${o.pkg} (£${o.amount}). Your payment went through and we have your answers and files.\n\n${next}${o.plan === 'audit' ? '' : '\n\nSchedule your 30-minute call: ' + (o.bookUrl || 'email words@editeditedit.com')}\n\nAny questions, just reply to this email.\n\nBest wishes,\nthe team at EDIT EDIT EDIT\nediteditedit.com\n`;
   await resend(env, 'POST', '/emails', {
     from: 'EDIT EDIT EDIT <words@editeditedit.com>', to: [o.email], reply_to: 'words@editeditedit.com',
     subject: 'Got it. Over to us now.', html, text: textBody,
@@ -392,7 +407,7 @@ async function sendOrderAlert(env, orderKey) {
   await env.UPLOADS.put(`meta/${orderKey}.sent`, new Date().toISOString());
 }
 
-async function resend(env, method, path, body, idempotencyKey) {
+export async function resend(env, method, path, body, idempotencyKey) {
   const res = await fetch('https://api.resend.com' + path, {
     method,
     headers: {
@@ -407,7 +422,7 @@ async function resend(env, method, path, body, idempotencyKey) {
   return data;
 }
 
-function esc(s) {
+export function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
@@ -439,7 +454,9 @@ export async function cleanUpUnpaid(env, now = new Date()) {
         const key = m[1];
         const listed = await env.UPLOADS.list({ prefix: `orders/${key}/` });
         const toDelete = listed.objects.map(o => o.key);
-        toDelete.push(`meta/${key}.json`, `meta/${key}.sent`, `meta/${key}.artist-sent`);
+        const meta = await env.UPLOADS.get(`meta/${key}.json`).then(x => x && x.json()).catch(() => null);
+        if (meta && meta.bookToken) toDelete.push(`book/${meta.bookToken}.json`);
+        toDelete.push(`meta/${key}.json`, `meta/${key}.sent`, `meta/${key}.artist-sent`, `meta/${key}.paid`, `meta/${key}.booking.json`, `meta/${key}.booking-report.json`, `meta/${key}.callinvite`, `meta/${key}.delivered`);
         const link = row.properties['Order files']?.url || '';
         const code = link.split('/files/')[1];
         if (code && /^[0-9a-f]{48}$/.test(code)) toDelete.push(`links/${code}.json`);
@@ -477,6 +494,8 @@ async function handleHealth(env) {
     resend_api_key: !!env.RESEND_API_KEY,
     stripe_webhook_secret: !!env.STRIPE_WEBHOOK_SECRET,
     turnstile: turnstileOn(env) ? 'on' : (env.TURNSTILE_SECRET ? 'secret set, site key missing' : env.TURNSTILE_SITE_KEY ? 'site key set, secret missing' : false),
+    google_calendar: env.GOOGLE_SERVICE_ACCOUNT ? 'key set (check calendars in /admin)' : false,
+    admin_password: !!env.ADMIN_PASSWORD,
     order_alert_to: env.ORDER_ALERT_TO ? String(env.ORDER_ALERT_TO).split(',').filter(x => x.trim()).length + ' address(es)' : false,
   };
   if (env.RESEND_API_KEY) {
@@ -523,7 +542,7 @@ function turnstileOn(env) {
   return !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY);
 }
 
-async function stripe(env, method, path, params) {
+export async function stripe(env, method, path, params) {
   const res = await fetch('https://api.stripe.com' + path, {
     method,
     headers: {
@@ -538,7 +557,7 @@ async function stripe(env, method, path, params) {
   return data;
 }
 
-async function notion(env, method, path, body) {
+export async function notion(env, method, path, body) {
   const res = await fetch('https://api.notion.com' + path, {
     method,
     headers: {
@@ -555,7 +574,7 @@ async function notion(env, method, path, body) {
 
 // Notion text boxes take at most 2,000 characters per piece, so long
 // answers are split into pieces (up to 100 pieces).
-function rt(value) {
+export function rt(value) {
   const s = String(value || '');
   const out = [];
   for (let i = 0; i < s.length && out.length < 100; i += 2000) out.push({ type: 'text', text: { content: s.slice(i, i + 2000) } });
@@ -567,7 +586,7 @@ function safeName(n) {
   return clean || 'file';
 }
 
-function json(data, status = 200) {
+export function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
