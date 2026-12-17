@@ -251,6 +251,7 @@ a.icon:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 900px) { .post-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .post-grid { grid-template-columns: 1fr; } }
 .about .eyebrow { color: #6d685e; }
+.about-contact { margin-top: 2rem; color: #444; }
 .about h2 { font-family: var(--sans) !important; font-weight: 600; font-size: 1.5rem !important; }
 .about h2 .li { font-size: .85rem; font-weight: 400; margin-left: .6rem; vertical-align: middle; }
 .post-date { font-size: .9rem; color: #6d685e; margin: 0; }
