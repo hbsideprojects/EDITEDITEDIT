@@ -228,12 +228,23 @@ img { background: #dcdcdc; color: transparent; }
 a.icon { display: block; }
 a.icon img { width: 100%; }
 .blog .lead { font-size: 1.25rem; margin: 0 0 2.5rem; }
-.post-card { padding: 2rem 0; border-top: 1px solid #e2ded3; }
-.post-card img { border-radius: 12px; margin-bottom: 1rem; aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
-.post-card h2 { font-family: var(--sans); font-weight: 600; font-size: 1.6rem; margin: .3rem 0 .6rem; }
+.blog-wide { max-width: 1180px; }
+.blog-head { text-align: center; max-width: 620px; margin: 0 auto 3rem; }
+.page .eyebrow { font-family: var(--sans); font-size: .85rem !important; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; margin: 0 0 1rem !important; }
+.blog-head .lead { margin: 0; color: #444; }
+.post-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem 2.2rem; }
+.post-card .thumb { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--paper); margin-bottom: 1rem; }
+.post-card .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.post-card .thumb:hover img { transform: scale(1.03); }
+.thumb-empty { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 2.4rem; background: var(--yellow); }
+.post-card h2 { font-family: var(--serif); font-weight: 400; font-size: 1.5rem; line-height: 1.2; margin: 0 0 .6rem; }
 .post-card h2 a { text-decoration: none; }
 .post-card h2 a:hover { background: var(--yellow); }
-.post-card .pill { margin-top: .4rem; }
+.post-card p { margin: 0; font-size: 1rem; color: #555; line-height: 1.55; }
+@media (max-width: 900px) { .post-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .post-grid { grid-template-columns: 1fr; } }
+.about .eyebrow { color: #6d685e; }
+.about h2 { font-family: var(--sans) !important; font-weight: 600; font-size: 1.5rem !important; }
 .post-date { font-size: .9rem; color: #6d685e; margin: 0; }
 .post h1 { margin: .4rem 0 1.5rem; }
 .post h2 { font-family: var(--sans); font-weight: 600; font-size: 1.5rem; margin: 2.4rem 0 .8rem; }

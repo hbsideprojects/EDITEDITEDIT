@@ -168,7 +168,7 @@ export function blocksToHtml(blocks) {
 // ---------- Pages ----------
 const dateText = d => d ? new Date(d + (d.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }) : '';
 
-function page(title, body, { status = 200, description = '', canonical = '', image = '' } = {}) {
+function page(title, body, { status = 200, description = '', canonical = '', image = '', wide = false } = {}) {
   const html = `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
@@ -188,7 +188,7 @@ function page(title, body, { status = 200, description = '', canonical = '', ima
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main class="page blog">
+  <main class="page blog${wide ? ' blog-wide' : ''}">
     <nav class="nav" aria-label="Main">
       <a class="pill" href="/">home</a>
       <a class="pill" href="/blog">blog</a>
@@ -200,26 +200,28 @@ ${body}
     <p class="mono wordmark-small">EDIT_EDIT_EDIT</p>
     <p class="footer-line">Send us <span class="selected">your statement,</span> we'll make it better</p>
     <a class="pill" href="/#pricing">Get started</a>
-    <p class="contact"><a href="mailto:words@editeditedit.com">words@editeditedit.com</a> · <a href="/blog">Blog</a> · <a href="/terms">Terms &amp; credits</a> · © 2026 EDIT EDIT EDIT</p>
+    <p class="contact"><a href="mailto:words@editeditedit.com">words@editeditedit.com</a> · <a href="/blog">Blog</a> · <a href="/about">About</a> · <a href="/terms">Terms &amp; credits</a> · © 2026 EDIT EDIT EDIT</p>
   </footer>
 </body>
 </html>`;
   return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': `public, max-age=${CACHE_SECONDS}` } });
 }
 
+const BLOG_INTRO = 'The EDIT EDIT EDIT blog: plain-English notes on artist statements, websites, and getting people to actually read about your work.';
+
 function listPage(posts, origin) {
   const items = posts.map(p => `
     <article class="post-card">
-      ${p.cover ? `<a href="/blog/${p.slug}" tabindex="-1" aria-hidden="true"><img src="${safeHref(p.cover)}" alt="" loading="lazy"></a>` : ''}
-      <p class="post-date">${esc(dateText(p.date))}</p>
+      <a class="thumb" href="/blog/${p.slug}" tabindex="-1" aria-hidden="true">${p.cover ? `<img src="${safeHref(p.cover)}" alt="" loading="lazy">` : '<span class="thumb-empty mono">EDIT_</span>'}</a>
       <h2><a href="/blog/${p.slug}">${esc(p.title)}</a></h2>
       ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
-      <a class="pill" href="/blog/${p.slug}">read</a>
     </article>`).join('');
-  return page('Blog · EDIT EDIT EDIT', `    <h1>Blog</h1>
-    <p class="lead">Notes on artist statements, websites and words, from working art writers.</p>
-    ${items || '<p>First articles coming soon.</p>'}`,
-  { description: 'Notes on artist statements, websites and words, from working art writers.', canonical: origin + '/blog' });
+  return page('Blog · EDIT EDIT EDIT', `    <header class="blog-head">
+      <h1 class="eyebrow">Blog · Musings from the team</h1>
+      <p class="lead">${esc(BLOG_INTRO)}</p>
+    </header>
+    ${items ? `<div class="post-grid">${items}</div>` : '<p>First articles coming soon.</p>'}`,
+  { description: BLOG_INTRO, canonical: origin + '/blog', wide: true });
 }
 
 async function postPage(env, post, origin) {
