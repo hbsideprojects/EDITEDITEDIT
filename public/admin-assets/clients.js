@@ -53,7 +53,7 @@
     const what = { edit: 'the new statement', audit: 'the audit report (PDF)', double: 'the new statement and the audit report' }[c.plan];
     return `<div class="deliver">
       <label>Attach ${what}<input type="file" name="files" multiple accept=".pdf,.doc,.docx,.txt,.rtf,.pages,.odt"></label>
-      <label>A personal line (optional)<textarea name="note" rows="3" placeholder="e.g. It was lovely talking to you about the new series. (Hi and the sign-off are added for you.)"></textarea></label>
+      ${emailFields()}
       <p class="help">Hugo and Cameron get a copy (BCC).</p>
       <div class="actions"><button type="button" class="pill small" data-preview>Preview email</button>
       <button type="button" class="pill small send" data-send>Send to ${h(c.email)} and mark Delivered</button>
@@ -63,10 +63,18 @@
     </div>`;
   }
 
+  // The whole email, editable. Filled with the standard wording when the
+  // panel opens; edits are kept until the page is reloaded.
+  function emailFields(invite) {
+    return `<label>Subject<input type="text" name="subject" placeholder="Loading…"></label>
+      <label>Email to the artist<textarea name="body" rows="18" placeholder="Loading the standard wording…"></textarea></label>
+      <p class="help">Edit freely. A blank line starts a new paragraph. A paragraph between *stars* is bold.${invite ? ' Keep the line <b>[Book your call]</b>: it becomes the booking button.' : ''} The editeditedit.com link is added at the end. <button type="button" class="link-btn" data-reset>Reset to the standard wording</button></p>`;
+  }
+
   function invitePanel(c) {
     return `<div class="deliver">
       <p class="help" style="margin-top:0">Emails ${h(c.email)} that ${c.plan === 'double' ? 'the statement and report are' : 'the report is'} ready, with a button to book a 30-minute call${c.plan === 'double' ? ' (times when Hugo and Cameron are both free)' : ''}. No attachment: you share it on the call, then send it with "Deliver". Their booking moves them to <b>Report call</b> automatically.</p>
-      <label>A personal line (optional)<textarea name="note" rows="3" placeholder="Usually leave empty. Hi, the main message and the sign-off are added for you."></textarea></label>
+      ${emailFields(true)}
       <div class="actions"><button type="button" class="pill small" data-preview="invite">Preview email</button>
       <button type="button" class="pill small send" data-send-invite>Send to ${h(c.email)}</button>
       <button type="button" class="link-btn" data-cancel>Cancel</button></div>
@@ -93,6 +101,7 @@
       const d = el.querySelector('[data-deliver]') || el.querySelector('[data-invite]');
       if (d) d.onclick = () => { open = open === c.id ? null : c.id; render(); };
       const p = el.querySelector('[data-preview]'); if (p) p.onclick = () => preview(c, el, p.dataset.preview);
+      if (open === c.id && p) setupEmail(c, el, p.dataset.preview);
       const si = el.querySelector('[data-send-invite]'); if (si) si.onclick = () => sendInvite(c, el, si);
       const s = el.querySelector('[data-send]'); if (s) s.onclick = () => send(c, el, s);
       const x = el.querySelector('[data-cancel]'); if (x) x.onclick = () => { open = null; render(); };
@@ -107,14 +116,43 @@
     c.status = to; render();
   }
 
-  async function preview(c, el, kind) {
-    const note = el.querySelector('[name=note]').value;
-    const r = await fetch('/admin/api/clients/preview?' + new URLSearchParams({ pageId: c.id, note, kind: kind || 'delivered' }));
-    const d = await r.json().catch(() => ({}));
+  const drafts = {}; // pageId → { subject, body } typed in the editable email
+
+  async function setupEmail(c, el, kind) {
+    const subj = el.querySelector('[name=subject]'), body = el.querySelector('[name=body]');
+    const keep = () => { drafts[c.id] = { subject: subj.value, body: body.value }; };
+    subj.oninput = keep; body.oninput = keep;
+    el.querySelector('[data-reset]').onclick = async () => {
+      if (!confirm('Replace your edits with the standard wording?')) return;
+      delete drafts[c.id]; await fill();
+    };
+    async function fill() {
+      const d = drafts[c.id];
+      if (d) { subj.value = d.subject; body.value = d.body; return preview(c, el, kind); }
+      const r = await fetch('/admin/api/clients/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pageId: c.id, kind: kind || 'delivered' }) });
+      const x = await r.json().catch(() => ({}));
+      if (!r.ok) { el.querySelector('.msg').textContent = x.error || 'Could not load the email.'; return; }
+      subj.value = x.subject; body.value = x.body; showPreview(el, x);
+    }
+    await fill();
+  }
+
+  function emailOf(el) {
+    return { subject: el.querySelector('[name=subject]').value, body: el.querySelector('[name=body]').value };
+  }
+
+  function showPreview(el, d) {
     const f = el.querySelector('.preview');
-    if (!r.ok) { el.querySelector('.msg').textContent = d.error || 'Preview failed.'; return; }
     f.hidden = false;
     f.srcdoc = `<p style="font:13px Arial;color:#666">To: ${h(d.to)}<br>Subject: <b>${h(d.subject)}</b></p><hr>` + d.html;
+  }
+
+  async function preview(c, el, kind) {
+    const r = await fetch('/admin/api/clients/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pageId: c.id, kind: kind || 'delivered', ...emailOf(el) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { el.querySelector('.msg').textContent = d.error || 'Preview failed.'; return; }
+    el.querySelector('.msg').textContent = kind === 'invite' && !d.hasButton ? 'The [Book your call] line is missing, so there is no booking button.' : '';
+    showPreview(el, d);
   }
 
   async function send(c, el, btn) {
@@ -124,13 +162,14 @@
     if (!confirm(`Email ${files.length} file(s) to ${c.email} and mark ${c.name} as Delivered?`)) return;
     const fd = new FormData();
     fd.append('pageId', c.id);
-    fd.append('note', el.querySelector('[name=note]').value);
+    const em = emailOf(el);
+    fd.append('subject', em.subject); fd.append('body', em.body);
     for (const f of files) fd.append('files', f);
     btn.disabled = true; msg.textContent = 'Sending…';
     const r = await fetch('/admin/api/clients/deliver', { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg.textContent = d.error || 'Could not send.'; btn.disabled = false; return; }
-    c.status = 'Delivered'; c.deliveredOn = d.deliveredOn; open = null; render();
+    delete drafts[c.id]; c.status = 'Delivered'; c.deliveredOn = d.deliveredOn; open = null; render();
     alert(`Sent to ${d.sentTo}. Marked Delivered.`);
   }
 
@@ -138,10 +177,10 @@
     const msg = el.querySelector('.msg');
     if (!confirm(`Email ${c.email} that the work is ready, with a link to book the call?`)) return;
     btn.disabled = true; msg.textContent = 'Sending…';
-    const r = await fetch('/admin/api/clients/invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pageId: c.id, note: el.querySelector('[name=note]').value }) });
+    const r = await fetch('/admin/api/clients/invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pageId: c.id, ...emailOf(el) }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg.textContent = d.error || 'Could not send.'; btn.disabled = false; return; }
-    c.invited = d.invited; open = null; render();
+    delete drafts[c.id]; c.invited = d.invited; open = null; render();
     alert(`Sent to ${d.sentTo}. They'll move to "Report call" when they book.`);
   }
 
