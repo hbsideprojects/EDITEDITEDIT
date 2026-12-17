@@ -70,14 +70,28 @@ function validate(s, defaults) {
       if (t && !parseHours(t).length) errors.push(`${h.name}, ${d}: write hours like 09:00-17:00 (or leave empty for a day off).`);
     }
   }
-  const b = s.blackouts || {};
-  if (!int(b.pause_orders_days_before, 0, 60)) errors.push('Days before a blackout must be 0 to 60.');
-  b.periods = (b.periods || []).filter(p => p && (p.name || p.start || p.end));
-  for (const p of b.periods) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(p.end || '') || p.end < p.start) {
-      errors.push(`Blackout "${p.name || '?'}": check the dates (end on or after start).`);
+  if (s.pauseDaysBefore !== undefined && !int(s.pauseDaysBefore, 0, 60)) errors.push('Days before time off must be 0 to 60.');
+  // Time off (one list for every person; see calls.js).
+  if (Array.isArray(s.timeoff)) {
+    const D = /^\d{4}-\d{2}-\d{2}$/;
+    s.timeoff = s.timeoff.filter(x => x && D.test(x.start || '')).map(x => {
+      const repeat = x.repeat === 'weekly' ? 'weekly' : 'none';
+      return {
+        id: String(x.id || crypto.randomUUID().slice(0, 8)).replace(/[^\w-]/g, '').slice(0, 30),
+        who: [...new Set((Array.isArray(x.who) ? x.who : []).filter(id => defaults.hosts[id]))],
+        start: x.start, end: D.test(x.end || '') && x.end >= x.start ? x.end : x.start,
+        allDay: !!x.allDay, from: x.allDay ? '' : String(x.from || ''), to: x.allDay ? '' : String(x.to || ''),
+        tz: !x.allDay && x.tz && validTimeZone(x.tz) ? x.tz : '',
+        repeat, until: repeat === 'weekly' && D.test(x.until || '') ? x.until : '',
+        note: String(x.note || '').slice(0, 80),
+        pauseOrders: !!x.pauseOrders && repeat !== 'weekly',
+      };
+    });
+    for (const x of s.timeoff) {
+      if (!x.who.length) errors.push('Each time off needs at least one person.');
+      if (!x.allDay && !parseHours(`${x.from}-${x.to}`).length) errors.push(`Time off "${x.note || x.start}": needs a start and an end time (end after start).`);
     }
+    s.timeoff.sort((x, y) => x.start.localeCompare(y.start));
   }
-  b.periods.sort((x, y) => String(x.start).localeCompare(String(y.start)));
   return { value: s, errors };
 }

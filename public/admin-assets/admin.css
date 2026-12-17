@@ -79,3 +79,10 @@ code { background: var(--note); padding: .05em .35em; border-radius: 4px; font-s
 .card h3 { font-size: 1rem; font-weight: 600; margin: 1rem 0 .3rem; }
 .card details { margin-top: 1rem; font-size: .92rem; }
 .card details summary { cursor: pointer; font-weight: 500; }
+/* Time off */
+#to-form .block-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pause-row[hidden], .times-note[hidden] { display: none; }
+.pause-row .help { display: inline; margin: 0; }
+.tag { background: var(--yellow); border-radius: 4px; padding: 0 .35em; font-size: .8em; }
+.busy-card { padding: .8rem 1rem; }
+.busy-card summary { cursor: pointer; }

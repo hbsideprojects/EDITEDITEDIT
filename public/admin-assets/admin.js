@@ -43,22 +43,14 @@
       <p class="help">Used for: ${Object.entries(S.plans).filter(([, ids]) => ids.includes(id)).map(([p]) => PLANS[p]).join(', ')}.</p>
       <label>Google Calendar ID<input type="text" data-h="calendarId" value="${h(x.calendarId)}" placeholder="name@gmail.com"></label>
       <label>Time zone<select data-h="timeZone">${zones.map(z => `<option${z === x.timeZone ? ' selected' : ''}>${h(z)}</option>`).join('')}</select></label>
-      <label>Video link (used if Google can't make a Meet link)<input type="url" data-h="videoLink" value="${h(x.videoLink)}" placeholder="https://meet.google.com/…"></label>
-      <label class="check"><input type="checkbox" data-h="blackouts"${x.blackouts ? ' checked' : ''}> No calls during art fair blackouts</label>
+      <label>Video link for calls (Teams, Zoom or Meet)<input type="url" data-h="videoLink" value="${h(x.videoLink)}" placeholder="https://teams.microsoft.com/…"></label>
       <p style="font-weight:500;margin:.8rem 0 .3rem">Working hours, in ${h(x.timeZone)}</p>
       <p class="help" style="margin:0 0 .5rem;font-size:.8rem;color:#6d685e">Like 09:00-17:00, or 09:00-12:00, 14:00-17:00. Leave empty for a day off.</p>
       <div class="hours">${DAYS.map(d => `<label><span style="width:2.4rem">${d}</span><input type="text" data-day="${d}" value="${h((x.hours || {})[d])}"></label>`).join('')}</div>
     </div>`;
   }
 
-  function boRow(p, i) {
-    return `<tr data-bo="${i}"><td><input type="text" data-b="name" value="${h(p.name)}"></td>
-      <td><input type="date" data-b="start" value="${h(p.start)}"></td><td><input type="date" data-b="end" value="${h(p.end)}"></td>
-      <td><button type="button" class="link-btn" data-remove="${i}">Remove</button></td></tr>`;
-  }
-
   function render() {
-    const b = S.blackouts;
     app.innerHTML = `
     <div class="card"><h2>Call settings</h2>
       <p class="help">These apply to every call booked on the website.</p>
@@ -69,16 +61,9 @@
         ${num('Gap around other events (minutes)', 'gapMinutes')}
         ${num('A call can start every (minutes)', 'stepMinutes')}
         ${num('Work due (days after the call)', 'deliverDays', 'The Edit and the Double.')}
+        ${num('Pause new orders (days before time off)', 'pauseDaysBefore', 'For time off ticked "pause new orders" (Availability tab).')}
       </div>
-      <label>Holiday pause word<input type="text" data-k="pauseKeyword" value="${h(S.pauseKeyword)}"><small style="font-weight:400;color:#6d685e">An all-day event with this title in someone's Google Calendar hides their calls and pauses their packages.</small></label>
-    </div>
-    <div class="card"><h2>Art fair blackouts</h2>
-      <p class="help">Packages ticked below can't be ordered from ${'<input type="number" id="bo-days" style="display:inline-block;width:4.5rem;margin:0 .3rem" value="' + h(b.pause_orders_days_before) + '">'} days before each period until it ends.</p>
-      <table class="bo"><thead><tr><th>Name</th><th>From</th><th>To (inclusive)</th><th></th></tr></thead>
-      <tbody>${b.periods.map(boRow).join('')}</tbody></table>
-      <button type="button" class="pill" id="bo-add">Add a blackout</button>
-      <p style="font-weight:500;margin:1.2rem 0 .4rem">Pause these packages:</p>
-      ${Object.entries(PLANS).map(([k, v]) => `<label class="check"><input type="checkbox" data-applies="${k}"${b.applies_to.includes(k) ? ' checked' : ''}> ${v}</label>`).join('')}
+      <label>Google Calendar pause word<input type="text" data-k="pauseKeyword" value="${h(S.pauseKeyword)}"><small style="font-weight:400;color:#6d685e">Optional shortcut: an all-day event with this title in someone's Google Calendar (one day or several, e.g. Mon to Fri) works like time off with "pause new orders" ticked. Usually easier to use Time off on the Availability tab.</small></label>
     </div>
     <div class="card"><h2>Check the connection</h2>
       <p class="help">${robot ? `Service account: <code>${h(robot)}</code>. Each calendar must be shared with this address ("Make changes to events").` : 'Google is not connected yet: add the GOOGLE_SERVICE_ACCOUNT secret in Cloudflare.'}</p>
@@ -88,12 +73,10 @@
     <div class="savebar"><span class="msg" id="msg"></span><button type="button" class="pill" id="save" style="background:var(--yellow)">Save changes</button></div>`;
 
     hostsBox.innerHTML = `<h2 class="section-title">Working hours</h2>
-      <p class="help">When each person can take calls, every week. One-off days off and busy times go in "Block out time" above, or straight in your Google Calendar.</p>
+      <p class="help">The hours each person is normally open to calls, every week. Calls can only be booked inside these hours; anything outside them is never offered. Fairs, holidays and other days off go in "Time off" above.</p>
       <div class="hosts">${Object.entries(S.hosts).map(([id, x]) => hostCard(id, x)).join('')}</div>
       <p><button type="button" class="pill" id="save2" style="background:var(--yellow)">Save working hours</button> <span class="msg" id="msg2"></span></p>`;
     hostsBox.querySelector('#save2').onclick = () => save(hostsBox.querySelector('#msg2'));
-    app.querySelector('#bo-add').onclick = () => { collect(); S.blackouts.periods.push({ name: '', start: '', end: '' }); render(); };
-    app.querySelectorAll('[data-remove]').forEach(btn => btn.onclick = () => { collect(); S.blackouts.periods.splice(+btn.dataset.remove, 1); render(); });
     app.querySelector('#save').onclick = () => save(app.querySelector('#msg'));
     app.querySelector('#check').onclick = runCheck;
   }
@@ -105,11 +88,6 @@
       card.querySelectorAll('[data-h]').forEach(i => { x[i.dataset.h] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
       card.querySelectorAll('[data-day]').forEach(i => { x.hours[i.dataset.day] = i.value.trim(); });
     });
-    S.blackouts.pause_orders_days_before = Number(app.querySelector('#bo-days').value);
-    S.blackouts.periods = [...app.querySelectorAll('[data-bo]')].map(r => ({
-      name: r.querySelector('[data-b=name]').value.trim(), start: r.querySelector('[data-b=start]').value, end: r.querySelector('[data-b=end]').value,
-    }));
-    S.blackouts.applies_to = [...app.querySelectorAll('[data-applies]')].filter(i => i.checked).map(i => i.dataset.applies);
   }
 
   async function save(msg) {

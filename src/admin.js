@@ -42,9 +42,9 @@ export async function handleAdmin(request, url, env) {
   if (path === '/admin/api/settings' && request.method === 'PUT') {
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
-    // Blocked-out times are changed only from the Availability tab, so keep the saved ones.
+    // Time off is changed only from the Availability tab, so keep the saved list.
     const current = await getSettings(env);
-    for (const [id, h] of Object.entries(body.hosts || {})) if (current.hosts[id]) h.blocks = current.hosts[id].blocks || [];
+    body.timeoff = current.timeoff;
     const r = await saveSettings(env.UPLOADS, DEFAULTS, body);
     if (r.errors) return json({ errors: r.errors }, 400);
     return json({ ok: true, settings: r.value });
@@ -64,7 +64,7 @@ export async function handleAdmin(request, url, env) {
   if (path === '/admin/api/clients/preview' && request.method === 'GET') {
     return previewDelivery(env, url).catch(err => json({ error: err.message }, 502));
   }
-  // Availability: blocked-out time, written into Google Calendar
+  // Availability: time off (kept by the site, not in Google Calendar)
   if (path === '/admin/api/availability' && request.method === 'GET') {
     return availabilityInfo(env).catch(err => json({ error: err.message }, 502));
   }

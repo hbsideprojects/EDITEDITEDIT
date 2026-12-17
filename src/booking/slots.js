@@ -57,11 +57,14 @@ export function blockCoversDay(b, day) {
   return diff % 7 < Math.min(span, 7);
 }
 
+// A block may carry its own time zone (b.tz), e.g. "UK time" for a block
+// that covers two people in different countries.
 function inBlocks(host, start, end) {
   if (!host.blocks || !host.blocks.length) return false;
-  const s = wallClock(start, host.timeZone);
-  const endMin = wallClock(new Date(end.getTime() - 1), host.timeZone).minutes + 1;
   return host.blocks.some(b => {
+    const tz = b.tz || host.timeZone;
+    const s = wallClock(start, tz);
+    const endMin = wallClock(new Date(end.getTime() - 1), tz).minutes + 1;
     if (!blockCoversDay(b, s.date)) return false;
     if (b.allDay) return true;
     const [a, z] = parseHours(`${b.from}-${b.to}`)[0] || [0, 0];

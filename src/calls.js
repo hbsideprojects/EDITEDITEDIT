@@ -23,6 +23,7 @@ export const DEFAULTS = {
   stepMinutes: 30,     // a call can start every 30 minutes
   deliverDays: 10,     // the work is due this many days after the call
   pauseKeyword: 'EDIT pause',
+  pauseDaysBefore: blackoutDefaults.pause_orders_days_before, // stop new orders this many days before time off
   hosts: {
     cameron: {
       name: 'Cameron', calendarId: '', timeZone: 'America/New_York', videoLink: '', blackouts: false, blocks: [],
@@ -37,6 +38,8 @@ export const DEFAULTS = {
   // afterwards, so it isn't booked from the website (no booking step).
   plans: { edit: ['cameron'], audit: ['hugo'], double: ['hugo', 'cameron'] },
   bookable: ['edit', 'double'],
+  // Old format (before Dec 2026): art fair blackouts + per-person blocks.
+  // Only read once, to build the "timeoff" list below; then ignored.
   blackouts: {
     applies_to: blackoutDefaults.applies_to,
     pause_orders_days_before: blackoutDefaults.pause_orders_days_before,
@@ -44,7 +47,37 @@ export const DEFAULTS = {
   },
 };
 
-export const getSettings = env => loadSettings(env.UPLOADS, DEFAULTS);
+export const getSettings = async env => withTimeoff(await loadSettings(env.UPLOADS, DEFAULTS));
+
+// ---------- Time off ----------
+// One list for everything: art fairs, other projects, holidays, school runs.
+// Each entry: { id, who: ['hugo','cameron'], start, end, allDay, from, to,
+//   tz, repeat: 'none'|'weekly', until, note, pauseOrders }
+// It hides call times for the people in `who`; with pauseOrders it also
+// stops new orders for their packages from pauseDaysBefore days before.
+// Older saved settings (blackouts + per-person blocks) are converted here.
+function withTimeoff(s) {
+  if (Array.isArray(s.timeoff)) return s;
+  const out = structuredClone(s);
+  const b = s.blackouts || {};
+  if (Number.isInteger(b.pause_orders_days_before)) out.pauseDaysBefore = b.pause_orders_days_before;
+  const fairWho = Object.keys(s.hosts).filter(id => s.hosts[id].blackouts);
+  out.timeoff = [
+    ...(b.periods || []).map((p, i) => ({
+      id: 'fair' + i, who: fairWho.length ? fairWho : Object.keys(s.hosts), start: p.start, end: p.end,
+      allDay: true, from: '', to: '', tz: '', repeat: 'none', until: '', note: p.name || '', pauseOrders: true,
+    })),
+    ...Object.entries(s.hosts).flatMap(([id, h]) => (h.blocks || []).map(x => ({
+      ...x, id: id + '-' + x.id, who: [id], tz: x.allDay ? '' : h.timeZone, pauseOrders: false,
+    }))),
+  ].sort((x, y) => x.start.localeCompare(y.start));
+  return out;
+}
+
+// A host as the slot engine wants it: with their own time-off entries.
+export function hostView(s, id) {
+  return { id, ...s.hosts[id], blackouts: false, blocks: (s.timeoff || []).filter(t => t.who.includes(id)) };
+}
 
 const PKG = { edit: 'The Edit', audit: 'The Audit', double: 'The Double' };
 const WHO = {
@@ -53,7 +86,7 @@ const WHO = {
 };
 
 // ---------- Which packages are paused today ----------
-// Art fair blackouts (from settings) plus "EDIT pause" events in the
+// Time off ticked "pause new orders" (from settings) plus "EDIT pause" events in the
 // hosts' Google Calendars. Cached for 10 minutes so the order page stays fast.
 let pauseMemo = null;
 export async function pausedPlansNow(env, now = new Date()) {
@@ -64,7 +97,7 @@ export async function pausedPlansNow(env, now = new Date()) {
   if (g) {
     if (pauseMemo && Date.now() - pauseMemo.at < 600e3) pauses = pauseMemo.value;
     else {
-      pauses = await hostPauses(g, s, now, addDays(today, s.blackouts.pause_orders_days_before + 1)).catch(err => {
+      pauses = await hostPauses(g, s, now, addDays(today, s.pauseDaysBefore + 1)).catch(err => {
         console.error('Pause check failed', err); return {};
       });
       pauseMemo = { at: Date.now(), value: pauses };
@@ -72,7 +105,14 @@ export async function pausedPlansNow(env, now = new Date()) {
   }
   const hostPlans = {};
   for (const [plan, ids] of Object.entries(s.plans)) for (const id of ids) (hostPlans[id] ||= []).push(plan);
-  return pausedFrom({ today, blackouts: s.blackouts, pauses, hostPlans });
+  // Time-off entries ticked "pause new orders" (one-off ones only).
+  const all = {};
+  for (const [id, list] of Object.entries(pauses)) all[id] = [...list];
+  for (const t of s.timeoff) {
+    if (!t.pauseOrders || t.repeat === 'weekly') continue;
+    for (const id of t.who) (all[id] ||= []).push({ start: t.start, end: t.end || t.start });
+  }
+  return pausedFrom({ today, blackouts: { pause_orders_days_before: s.pauseDaysBefore, periods: [] }, pauses: all, hostPlans });
 }
 
 async function hostPauses(g, s, from, untilDate) {
@@ -89,7 +129,7 @@ async function hostPauses(g, s, from, untilDate) {
 export async function slotsFor(env, plan, now = new Date()) {
   const s = await getSettings(env);
   const g = googleSource(env.GOOGLE_SERVICE_ACCOUNT);
-  const hosts = (s.plans[plan] || []).map(id => ({ id, ...s.hosts[id] }));
+  const hosts = (s.plans[plan] || []).map(id => hostView(s, id));
   if (!g) return { ready: false, reason: 'Google Calendar is not connected yet (GOOGLE_SERVICE_ACCOUNT secret missing).' };
   const missing = hosts.filter(h => !h.calendarId).map(h => h.name);
   if (missing.length) return { ready: false, reason: `No calendar set for ${missing.join(' and ')} (admin dashboard).` };
@@ -104,7 +144,7 @@ export async function slotsFor(env, plan, now = new Date()) {
     busy[h.id] = byCal[h.calendarId] || [];
     pauses[h.id] = await g.pauses(h.calendarId, new Date(now.getTime() - 60 * 864e5), to, s.pauseKeyword, h.timeZone);
   }
-  const slots = freeSlots({ settings: s, hosts, busy, pauses, now });
+  const slots = freeSlots({ settings: { ...s, blackouts: null }, hosts, busy, pauses, now });
   return { ready: true, slots, settings: s, hosts, google: g };
 }
 
