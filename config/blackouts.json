@@ -1,5 +1,5 @@
 {
-  "_note": "Starting list only: once Hugo saves blackouts in the admin dashboard (/admin), the dashboard list is used instead. Art fair weeks when Hugo can't take calls or deliver. Dates are inclusive (YYYY-MM-DD).",
+  "_note": "Starting list only (fresh installs): the admin dashboard Availability tab \"Time off\" list is used once settings are saved. Dates are inclusive (YYYY-MM-DD).",
   "applies_to": [
     "audit",
     "double"
