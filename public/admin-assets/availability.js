@@ -8,8 +8,6 @@
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
   const fmtDay = (iso, tz = 'UTC') => new Date(iso.length > 10 ? iso : iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: iso.length > 10 ? tz : 'UTC' });
-  const fmtTime = (iso, tz) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
-  const dayKey = (iso, tz) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz });
 
   const WD = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
   function blockText(b) {
@@ -22,16 +20,7 @@
     return `${days}, ${time}`;
   }
 
-  function busyList(busy, tz) {
-    const days = new Map();
-    for (const b of busy) {
-      const k = dayKey(b.start, tz);
-      if (!days.has(k)) days.set(k, []);
-      days.get(k).push(`${fmtTime(b.start, tz)}–${fmtTime(b.end, tz)}`);
-    }
-    if (!days.size) return '<p class="help">Nothing busy in the next three weeks.</p>';
-    return `<ul class="status-list">${[...days].map(([k, t]) => `<li><b>${h(fmtDay(k, tz))}</b> ${h(t.join(', '))}</li>`).join('')}</ul>`;
-  }
+
 
   function whoText(who) {
     const ids = Object.keys(data.hosts);
@@ -48,17 +37,12 @@
   }
   const isPast = b => (b.repeat === 'weekly' ? (b.until && b.until < today) : (b.end || b.start) < today);
 
-  function busyPanel(id, x) {
-    return `<details class="card busy-card"><summary><b>${h(x.name)}</b>: also busy in Google Calendar, next ${data.days} days</summary>
-      ${x.busy ? busyList(x.busy, x.timeZone) : `<p class="help">${h(x.busyNote || '')}</p>`}</details>`;
-  }
-
   function render() {
     if (data.error) { box.innerHTML = `<div class="card"><h2>Time off</h2><p class="admin-error">${h(data.error)}</p></div>`; return; }
     const ids = Object.keys(data.hosts);
     const list = data.timeoff.filter(b => !isPast(b));
     box.innerHTML = `<h2 class="section-title">Time off: art fairs, projects &amp; holidays</h2>
-      <p class="help">Days or hours when no calls can be booked, for one of you or both, once or every week. It only changes the booking page; nothing is added to your Google Calendars. Anything already busy in your Google Calendar is hidden automatically too.</p>
+      <p class="help">Days or hours when no calls can be booked, for one of you or both, once or every week. It only changes the booking page; nothing is added to your Google Calendars. Anything already in your Google Calendars is hidden automatically too.</p>
       <div class="card" id="to-form">
         <div class="block-form">
           <label>Who<select name="who"><option value="both">Both of us</option>${ids.map(id => `<option value="${id}">${h(data.hosts[id].name)}</option>`).join('')}</select></label>
@@ -79,8 +63,7 @@
       <div class="card">
         <h2>Coming up</h2>
         ${list.length ? `<ul class="status-list">${list.map(b => `<li><b>${h(whoText(b.who))}</b> · ${h(blockText(b))}${b.note ? ` · ${h(b.note)}` : ''}${b.pauseOrders ? ' · <span class="tag">orders paused</span>' : ''} <button type="button" class="link-btn" data-del="${h(b.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="help">Nothing booked off.</p>'}
-      </div>
-      <div class="hosts">${Object.entries(data.hosts).map(([id, x]) => busyPanel(id, x)).join('')}</div>`;
+      </div>`;
 
     const el = box.querySelector('#to-form');
     const q = n => el.querySelector(`[name=${n}]`);
@@ -121,7 +104,7 @@
   async function load(force) {
     if (loading || (data && !force)) return;
     loading = true;
-    if (!data) box.innerHTML = '<p>Loading calendars…</p>';
+    if (!data) box.innerHTML = '<p>Loading…</p>';
     const r = await fetch('/admin/api/availability');
     loading = false;
     if (r.status === 401) { location.href = '/admin'; return; }
