@@ -3,32 +3,17 @@
 // Cameron (art fairs, other projects, holidays, weekly school runs).
 // Kept in the site's settings, not in Google Calendar: it hides those
 // call times on the booking page and, if ticked, pauses new orders.
-// Busy times already in their Google Calendars are listed alongside.
 // =========================================================
 import { json } from './index.js';
 import { getSettings, DEFAULTS } from './calls.js';
 import { saveSettings } from './booking/settings.js';
-import { googleSource } from './booking/google.js';
 
-const DAYS_SHOWN = 21;
 const BOTH_TZ = 'Europe/London'; // times for "both" are written in UK time
 
 export async function availabilityInfo(env) {
   const s = await getSettings(env);
-  const g = googleSource(env.GOOGLE_SERVICE_ACCOUNT);
-  const from = new Date(), to = new Date(Date.now() + DAYS_SHOWN * 864e5);
-  const out = { days: DAYS_SHOWN, google: !!g, timeoff: s.timeoff, pauseDaysBefore: s.pauseDaysBefore, plans: s.plans, hosts: {} };
-  for (const [id, h] of Object.entries(s.hosts)) {
-    const row = { name: h.name, timeZone: h.timeZone, busy: null };
-    out.hosts[id] = row;
-    if (!g) { row.busyNote = 'Google Calendar not connected yet.'; continue; }
-    if (!h.calendarId) { row.busyNote = 'No calendar ID yet (Working hours, below).'; continue; }
-    try {
-      const { busy, errors } = await g.busy([h.calendarId], from, to);
-      if (errors[h.calendarId]) row.busyNote = `Can't read the calendar (${errors[h.calendarId]}). Is it shared with the service account?`;
-      else row.busy = busy[h.calendarId] || [];
-    } catch (err) { row.busyNote = err.message; }
-  }
+  const out = { timeoff: s.timeoff, pauseDaysBefore: s.pauseDaysBefore, plans: s.plans, hosts: {} };
+  for (const [id, h] of Object.entries(s.hosts)) out.hosts[id] = { name: h.name, timeZone: h.timeZone };
   return json(out);
 }
 
