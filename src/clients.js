@@ -122,8 +122,12 @@ export async function readyEmail(env, c, origin, kind = 'delivered', edit = {}) 
     after = [`Pick a time for a ${s.callMinutes}-minute video call with the team. We'll share ${dbl ? 'them' : 'the report'} on the call and send ${dbl ? 'them' : 'it'} to you straight after.`];
     bookUrl = await bookingLinkFor(env, c, origin);
   }
-  const defaultBody = [`Hi ${first},`, `*${r.subject}.*`, ...paras, ...after,
-    'Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT'].join('\n\n');
+  let closing = ['Any questions, just reply to this email.', 'Best wishes,\nthe team at EDIT EDIT EDIT'];
+  if (!invite && c.plan === 'audit') { // Hugo's wording, 17 Dec
+    paras = ['Lovely to talk to you earlier. As promised on our call, your website audit report is attached.'];
+    closing = ['Best wishes,\nHugo and the team at EDIT EDIT EDIT'];
+  }
+  const defaultBody = [`Hi ${first},`, `*${r.subject}.*`, ...paras, ...after, ...closing].join('\n\n');
   const body = String(edit.body || '').replace(/\r\n?/g, '\n').trim().slice(0, 6000) || defaultBody;
   const subject = String(edit.subject || '').replace(/\s+/g, ' ').trim().slice(0, 200) || r.subject;
   const btnText = `Book your ${s.callMinutes}-minute call`;
