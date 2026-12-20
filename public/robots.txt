@@ -1,4 +1,27 @@
+# EDIT EDIT EDIT: search engines and AI assistants are welcome to read the public site.
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /files/
+Disallow: /book
+Disallow: /thanks
+
+# AI search and assistant crawlers: named explicitly so it's clear they are allowed.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /files/
+Disallow: /book
+Disallow: /thanks
 
 Sitemap: https://editeditedit.com/sitemap.xml
