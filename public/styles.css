@@ -158,9 +158,12 @@ img { background: #dcdcdc; color: transparent; }
 .pricing { padding: 3rem 1.5rem 7rem; background: linear-gradient(#fff 45%, #a9c4ea); }
 .pricing > h2 { max-width: var(--max); margin: 0 auto 6rem; font-size: clamp(2.2rem, 4.5vw, 3.8rem); }
 .pricing > h2 mark { padding-right: .3em; }
-.cards { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; align-items: start; }
+.cards { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; align-items: stretch; }
 .plan { text-align: center; }
-.plan .note { text-align: left; margin-bottom: 1.2rem; min-height: 440px; }
+.plan .note { text-align: left; margin-bottom: 1.2rem; min-height: 440px; flex: 1; }
+/* All three cards stretch to the tallest one, so boxes and buttons line up */
+.plan { display: flex; flex-direction: column; align-items: center; }
+.plan .note { align-self: stretch; }
 .plan .note-title span { font-size: 1.35rem; }
 .price { font-size: 1.9rem; margin: 1rem 0 0; }
 .promise { font-style: italic; margin: .2rem 0 1.6rem; font-size: 1.1rem; }
