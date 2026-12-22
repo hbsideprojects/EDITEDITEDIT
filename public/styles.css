@@ -285,3 +285,27 @@ a.icon:focus:not(:focus-visible) { outline: none; }
 .legal blockquote.form-text { margin: 0; padding: 1rem 1.2rem; background: #f6f5f1; border-left: 4px solid var(--yellow); }
 .legal blockquote.form-text p { margin: .3rem 0; }
 .page h2.faq-section { font-size: 1.5rem; margin: 2.5rem 0 1rem; }
+
+/* ---------- Why page: credentials box over Hugo's and Cameron's names ---------- */
+.person { position: relative; display: inline; }
+.person-name { text-decoration: underline dotted; text-underline-offset: .2em; cursor: help; }
+.proof {
+  position: absolute; left: 0; bottom: calc(100% + .6rem); z-index: 5;
+  width: min(320px, 80vw); padding: .9rem 1rem;
+  background: var(--note); border: 1px solid #e2ded3; border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.14);
+  font-size: .9rem; line-height: 1.45; color: #333; white-space: normal;
+  opacity: 0; visibility: hidden; transform: translateY(4px);
+  transition: opacity .15s, transform .15s, visibility .15s;
+}
+.proof a { display: inline-block; margin-top: .35rem; font-weight: 600; }
+.person:hover .proof, .person:focus-within .proof, .person.open .proof {
+  opacity: 1; visibility: visible; transform: none;
+}
+/* the box gap shouldn't close it when the mouse moves up into it */
+.proof::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: .7rem; }
+@media (max-width: 600px) {
+  /* on phones the box sits at the bottom of the screen so it never runs off the edge */
+  .proof { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; width: auto; font-size: .95rem; }
+  .proof::after { display: none; }
+}

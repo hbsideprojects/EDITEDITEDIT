@@ -73,7 +73,7 @@
 
     <p>AI has made it worse. For all its positives, it writes the same statement for everyone: smooth, vague and forgettable. Galleries, curators and collectors spot it in a line, and they stop reading. The quality of language in art writing is sliding, and we think that matters.</p>
 
-    <p>We're <a href="https://www.linkedin.com/in/hugobarclay/">Hugo Barclay</a>, <a href="https://www.linkedin.com/in/cameron-saunders-88115578/">Cameron Saunders</a> and a small circle of art writers we trust, and we've made it our obsession to <mark>clean the jargon off the internet</mark>, one statement and one website at a time. Words that sound like the artist. Words a collector can enjoy. Because when people understand the work, they look longer, they remember it, and they fall in love with it.</p>
+    <p>We're <span class="person"><a class="person-name" href="https://www.linkedin.com/in/hugobarclay/" aria-describedby="proof-hugo">Hugo Barclay</a><span class="proof" id="proof-hugo" role="tooltip">Fair Director at Affordable Art Fair and a Trustee of Edinburgh Printmakers. Ran the gallery programme at London Art Fair and worked at Artsy. Quoted in the Financial Times and The Art Newspaper. <a href="https://www.linkedin.com/in/hugobarclay/">LinkedIn</a></span></span>, <span class="person"><a class="person-name" href="https://www.linkedin.com/in/cameron-saunders-88115578/" aria-describedby="proof-cameron">Cameron Saunders</a><span class="proof" id="proof-cameron" role="tooltip">Journalist and editor in New York, published in Newsweek, Foreign Policy and The Japan Times. Founding editor of SMATTER and profiles artists for Homo Faber. <a href="https://www.linkedin.com/in/cameron-saunders-88115578/">LinkedIn</a></span></span> and a small circle of art writers we trust, and we've made it our obsession to <mark>clean the jargon off the internet</mark>, one statement and one website at a time. Words that sound like the artist. Words a collector can enjoy. Because when people understand the work, they look longer, they remember it, and they fall in love with it.</p>
 
     <p class="post-cta">Want your statement to read like you? <a class="pill" href="/#pricing">See the packages</a></p>
     <p class="about-contact">For anything else, from writing and media to partnerships, email us at <a href="mailto:words@editeditedit.com">words@editeditedit.com</a>.</p>
@@ -84,5 +84,28 @@
     <a class="pill" href="/#pricing">Get started</a>
     <p class="contact"><a href="mailto:words@editeditedit.com">words@editeditedit.com</a> · <a href="/blog">Blog</a> · <a href="/about">About</a> · <a href="/faq">FAQ</a> · <a href="/terms">Terms &amp; credits</a> · <a href="/privacy">Privacy</a> · © 2026 EDIT EDIT EDIT</p>
   </footer>
+  <script>
+  // Phones have no hover: the first tap on a name opens its box (with the LinkedIn link inside),
+  // a tap anywhere else closes it. On a computer, hover or keyboard focus shows the box and a click goes to LinkedIn.
+  (function () {
+    var touch = window.matchMedia('(hover: none)');
+    document.querySelectorAll('.person-name').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        var p = a.parentNode;
+        if (touch.matches && !p.classList.contains('open')) {
+          e.preventDefault();
+          document.querySelectorAll('.person.open').forEach(function (o) { o.classList.remove('open'); });
+          p.classList.add('open');
+        }
+      });
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.person')) document.querySelectorAll('.person.open').forEach(function (o) { o.classList.remove('open'); });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') document.querySelectorAll('.person.open').forEach(function (o) { o.classList.remove('open'); });
+    });
+  })();
+  </script>
 </body>
 </html>
